@@ -4,6 +4,7 @@ package com.fitnessapp.followUsLinks.service;
 import com.fitnessapp.followUsLinks.FollowUsUrlUtils;
 import com.fitnessapp.followUsLinks.model.*;
 import com.fitnessapp.followUsLinks.repo.FollowUsRepo;
+import com.fitnessapp.utils.portalUtil.PortalCurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -98,6 +99,7 @@ public class FollowUsServiceImpl implements FollowUsService {
                         "A link with this URL already exists"
                 );
             }
+            String userEmail = PortalCurrentUser.getUserEmail();
 
             FollowUsLinksEntity entity = FollowUsLinksEntity.builder()
                     .title(title)
@@ -107,7 +109,7 @@ public class FollowUsServiceImpl implements FollowUsService {
                     .iconKey(dto.getIconKey().name())
                     .normalizedUrl(normalizedUrl)
                     .version(0L)
-                    .updatedBy(getCurrentAdmin())
+                    .updatedBy(userEmail)
                     .build();
 
             linksToSave.add(entity);
@@ -200,10 +202,11 @@ public class FollowUsServiceImpl implements FollowUsService {
                         "Another link already uses this URL"
                 );
             }
+            String userEmail = PortalCurrentUser.getUserEmail();
 
             entity.setUrl(url);
             entity.setNormalizedUrl(normalizedUrl);
-            entity.setUpdatedBy(getCurrentAdmin());
+            entity.setUpdatedBy(userEmail);
             updated = true;
         }
 
@@ -330,27 +333,4 @@ public class FollowUsServiceImpl implements FollowUsService {
                 .build();
     }
 
-
-    // ---------------------------------------------------------
-    // CURRENT AUTHENTICATED ADMIN
-    // ---------------------------------------------------------
-
-    private String getCurrentAdmin() {
-
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || authentication.getName() == null
-                || "anonymousUser".equals(authentication.getName())) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Authentication required"
-            );
-        }
-
-        return authentication.getName();
-    }
 }

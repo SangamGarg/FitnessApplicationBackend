@@ -27,7 +27,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.PORTAL_DEV_EXERCISE_ENDPOINT;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_DEV_EXERCISE_ENDPOINT;
 
 @RestController
 @RequestMapping(PORTAL_DEV_EXERCISE_ENDPOINT)

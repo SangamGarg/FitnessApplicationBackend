@@ -15,7 +15,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_WALLET_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_WALLET_ENDPOINT;
 
 @Slf4j
 @RestController

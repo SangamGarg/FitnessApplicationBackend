@@ -17,7 +17,7 @@ import java.time.DateTimeException;
 import java.time.ZoneId;
 import java.util.Map;
 
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_ANALYTICS_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_ANALYTICS_ENDPOINT;
 
 @RestController
 @RequestMapping(APP_ANALYTICS_ENDPOINT)

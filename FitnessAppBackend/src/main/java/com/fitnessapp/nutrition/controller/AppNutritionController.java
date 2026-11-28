@@ -21,7 +21,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_NUTRITION_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_NUTRITION_ENDPOINT;
 
 @RestController
 @RequestMapping(APP_NUTRITION_ENDPOINT)

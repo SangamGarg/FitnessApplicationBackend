@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.PORTAL_DEV_APP_PROFILE_ENDPOINT;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_DEV_APP_PROFILE_ENDPOINT;
 
 @RequiredArgsConstructor
 @Slf4j

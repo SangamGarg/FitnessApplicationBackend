@@ -2,7 +2,6 @@ package com.fitnessapp.followUsLinks.controller;
 
 import com.fitnessapp.followUsLinks.model.FollowUsLinksPatchRequestDto;
 import com.fitnessapp.followUsLinks.model.FollowUsLinksRequestDto;
-import com.fitnessapp.followUsLinks.model.FollowUsLinksResponseDto;
 import com.fitnessapp.followUsLinks.model.PortalFollowUsLinksResponseDto;
 import com.fitnessapp.followUsLinks.service.FollowUsService;
 import jakarta.validation.Valid;
@@ -18,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.PORTAL_DEV_FOLLOW_US_ENDPOINT;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_DEV_FOLLOW_US_ENDPOINT;
 
 @Slf4j
 @RestController

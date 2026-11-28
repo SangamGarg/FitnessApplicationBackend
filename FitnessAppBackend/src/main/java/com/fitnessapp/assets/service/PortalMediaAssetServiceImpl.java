@@ -12,12 +12,11 @@ import com.fitnessapp.assets.repo.AppMediaAssetRepository;
 import com.fitnessapp.assets.util.AssetMapper;
 import com.fitnessapp.assets.util.ImageFileValidator;
 import com.fitnessapp.assets.util.ImageFileValidator.ValidatedImage;
+import com.fitnessapp.utils.portalUtil.PortalCurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +49,8 @@ public class PortalMediaAssetServiceImpl implements PortalMediaAssetService {
         String uploadedUrl = storageService.uploadFile(file, initial.getCategory().name().toLowerCase(java.util.Locale.ROOT));
         String oldUrl;
         AppMediaAssetEntity persisted;
+        String userEmail = PortalCurrentUser.getUserEmail();
+
         try {
             PersistedAsset result = transactionTemplate().execute(status -> {
                 AppMediaAssetEntity current = findAsset(key);
@@ -60,7 +61,7 @@ public class PortalMediaAssetServiceImpl implements PortalMediaAssetService {
                 current.setAssetExtension(image.extension());
                 current.setFileSizeBytes(image.sizeBytes());
                 current.setStatus(AssetStatus.ACTIVE);
-                current.setUpdatedByEmail(getCurrentUserPortal());
+                current.setUpdatedByEmail(userEmail);
                 return new PersistedAsset(repository.saveAndFlush(current), null);
             });
             persisted = result.entity();
@@ -83,6 +84,8 @@ public class PortalMediaAssetServiceImpl implements PortalMediaAssetService {
         String uploadedUrl = storageService.uploadFile(file, initial.getCategory().name().toLowerCase(java.util.Locale.ROOT));
         AppMediaAssetEntity persisted;
         String oldUrl;
+        String userEmail = PortalCurrentUser.getUserEmail();
+
         try {
             PersistedAsset result = transactionTemplate().execute(status -> {
                 AppMediaAssetEntity current = findAsset(key);
@@ -91,7 +94,7 @@ public class PortalMediaAssetServiceImpl implements PortalMediaAssetService {
                 current.setImageUrl(uploadedUrl);
                 current.setAssetExtension(image.extension());
                 current.setFileSizeBytes(image.sizeBytes());
-                current.setUpdatedByEmail(getCurrentUserPortal());
+                current.setUpdatedByEmail(userEmail);
                 return new PersistedAsset(repository.saveAndFlush(current), previousUrl);
             });
             persisted = result.entity();
@@ -127,7 +130,9 @@ public class PortalMediaAssetServiceImpl implements PortalMediaAssetService {
         if (requestDTO.getDescription() != null) {
             entity.setDescription(requestDTO.getDescription());
         }
-        entity.setUpdatedByEmail(getCurrentUserPortal());
+        String userEmail = PortalCurrentUser.getUserEmail();
+
+        entity.setUpdatedByEmail(userEmail);
         return AssetMapper.toAssetResponse(repository.save(entity));
     }
 
@@ -139,15 +144,18 @@ public class PortalMediaAssetServiceImpl implements PortalMediaAssetService {
         if (isActive && entity.getImageUrl() == null) {
             throw conflict("An asset must have an uploaded image before it can be enabled");
         }
+        String userEmail = PortalCurrentUser.getUserEmail();
 
         entity.setStatus(isActive ? AssetStatus.ACTIVE : AssetStatus.DISABLED);
-        entity.setUpdatedByEmail(getCurrentUserPortal());
+        entity.setUpdatedByEmail(userEmail);
         return AssetMapper.toAssetResponse(repository.save(entity));
     }
 
     @Override
     public AppMediaAssetResponseDTO deleteAssetImage(String assetKey) {
         String key = normalizeAssetKey(assetKey);
+        String userEmail = PortalCurrentUser.getUserEmail();
+
         PersistedAsset result = transactionTemplate().execute(status -> {
             AppMediaAssetEntity entity = findAsset(key);
             ensureImageExists(entity);
@@ -156,7 +164,7 @@ public class PortalMediaAssetServiceImpl implements PortalMediaAssetService {
             entity.setFileSizeBytes(null);
             entity.setAssetExtension(null);
             entity.setStatus(AssetStatus.PENDING_UPLOAD);
-            entity.setUpdatedByEmail(getCurrentUserPortal());
+            entity.setUpdatedByEmail(userEmail);
             return new PersistedAsset(repository.saveAndFlush(entity), oldUrl);
         });
         deleteBestEffort(result.oldUrl());
@@ -354,15 +362,7 @@ public class PortalMediaAssetServiceImpl implements PortalMediaAssetService {
         }
     }
 
-    private String getCurrentUserPortal() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || authentication.getName().isBlank()
-                || "anonymousUser".equals(authentication.getName())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName();
-    }
+
 
     private ResponseStatusException conflict(String message) {
         return new ResponseStatusException(HttpStatus.CONFLICT, message);
@@ -371,12 +371,12 @@ public class PortalMediaAssetServiceImpl implements PortalMediaAssetService {
     private record PersistedAsset(AppMediaAssetEntity entity, String oldUrl) {
     }
 
-    private String normalizeAssetKey(String raw) {
-        if (raw == null) {
+    private String normalizeAssetKey(String key) {
+        if (key == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Asset key is required");
         }
 
-        String normalized = raw.trim().toUpperCase(Locale.ROOT);
+        String normalized = key.trim().toUpperCase(Locale.ROOT);
         if (normalized.isEmpty() || normalized.length() > 100 || !normalized.matches(KEY_REGEX)) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,

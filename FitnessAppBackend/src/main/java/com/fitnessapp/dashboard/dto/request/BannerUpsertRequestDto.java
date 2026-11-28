@@ -24,15 +24,6 @@ public record BannerUpsertRequestDto(
         @Size(max = 1000)
         String description,
 
-        @NotBlank
-        String imageUrl,
-
-        String imageStorageKey,
-
-        String mobileImageUrl,
-
-        String mobileImageStorageKey,
-
         @NotNull
         BannerActionType actionType,
 

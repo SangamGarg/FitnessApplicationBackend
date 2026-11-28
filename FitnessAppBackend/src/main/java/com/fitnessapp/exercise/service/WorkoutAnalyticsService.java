@@ -3,6 +3,7 @@ package com.fitnessapp.exercise.service;
 import com.fitnessapp.exercise.model.dto.response.*;
 import com.fitnessapp.exercise.repo.WorkoutAnalyticsRepository;
 import com.fitnessapp.exercise.repo.WorkoutAnalyticsRow;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -30,7 +31,9 @@ public class WorkoutAnalyticsService {
     private final WorkoutAnalyticsRepository repository;
 
     public WorkoutAnalyticsOverviewResponse overview(LocalDate from, LocalDate to, ZoneId zone) {
-        return overviewForUser(currentUserId(), from, to, zone);
+        String userId = AppCurrentUser.getUserId();
+
+        return overviewForUser(userId, from, to, zone);
     }
 
     public List<PersonalRecordResponse> personalRecords(ZoneId zone) {
@@ -203,7 +206,9 @@ public class WorkoutAnalyticsService {
     }
 
     private List<WorkoutAnalyticsRow> rows(DateRange range, Long exerciseId) {
-        return repository.findCompletedSetRows(currentUserId(), range.fromInstant, range.toExclusive, exerciseId);
+        String userId = AppCurrentUser.getUserId();
+
+        return repository.findCompletedSetRows(userId, range.fromInstant, range.toExclusive, exerciseId);
     }
 
     private static Map<Long, WorkoutAnalyticsRow> uniqueSets(List<WorkoutAnalyticsRow> rows) {
@@ -241,13 +246,6 @@ public class WorkoutAnalyticsService {
         if (Duration.between(start.atStartOfDay(zone), end.plusDays(1).atStartOfDay(zone)).toDays() > maxDays)
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Date range cannot exceed " + maxDays + " days");
         return new DateRange(start, end, start.atStartOfDay(zone).toInstant(), end.plusDays(1).atStartOfDay(zone).toInstant());
-    }
-
-    private String currentUserId() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || auth.getName() == null || "anonymousUser".equals(auth.getName()))
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        return auth.getName();
     }
 
     private record DateRange(LocalDate from, LocalDate to, Instant fromInstant, Instant toExclusive) {

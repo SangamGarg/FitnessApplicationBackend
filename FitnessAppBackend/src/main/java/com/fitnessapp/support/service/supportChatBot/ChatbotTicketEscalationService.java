@@ -4,10 +4,12 @@ import com.fitnessapp.support.chatbot.exception.ChatConversationNotFoundExceptio
 import com.fitnessapp.support.models.chatBotModel.dto.request.EscalateChatRequest;
 import com.fitnessapp.support.models.chatBotModel.dto.response.ChatTicketResponse;
 import com.fitnessapp.support.models.chatBotModel.entity.ChatConversationEntity;
+import com.fitnessapp.support.models.chatBotModel.enums.ChatConversationStatus;
 import com.fitnessapp.support.models.dtos.request.CreateSupportTicketRequestDTO;
 import com.fitnessapp.support.models.dtos.response.SupportTicketResponseDTO;
 import com.fitnessapp.support.repo.ChatConversationRepository;
 import com.fitnessapp.support.service.supportTicket.SupportTicketService;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -36,7 +38,7 @@ public class ChatbotTicketEscalationService {
             UUID conversationId,
 
             EscalateChatRequest request) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         ChatConversationEntity conversation = conversationRepository
                 .findByIdAndUserIdForUpdate(conversationId, userId)
@@ -80,9 +82,8 @@ public class ChatbotTicketEscalationService {
                         List.of()
                 );
 
-        conversation.setLinkedTicketNumber(
-                createdTicket.getTicketNumber()
-        );
+        conversation.setLinkedTicketNumber(createdTicket.getTicketNumber());
+        conversation.setStatus(ChatConversationStatus.ESCALATED);
 
         conversationRepository.save(conversation);
 
@@ -95,7 +96,7 @@ public class ChatbotTicketEscalationService {
     @Transactional(readOnly = true)
     public ChatTicketResponse getLinkedTicket(
             UUID conversationId) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         ChatConversationEntity conversation = conversationRepository
                 .findByIdAndUserId(conversationId, userId)
                 .orElseThrow(ChatConversationNotFoundException::new);
@@ -140,13 +141,4 @@ public class ChatbotTicketEscalationService {
         return description;
     }
 
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName();
-    }
 }

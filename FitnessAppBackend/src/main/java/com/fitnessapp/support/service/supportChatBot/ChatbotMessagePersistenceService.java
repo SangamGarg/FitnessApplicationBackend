@@ -11,6 +11,7 @@ import com.fitnessapp.support.models.chatBotModel.enums.ChatSenderType;
 import com.fitnessapp.support.repo.ChatConversationRepository;
 import com.fitnessapp.support.repo.ChatFeedbackRepository;
 import com.fitnessapp.support.repo.ChatMessageRepository;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -42,7 +43,7 @@ public class ChatbotMessagePersistenceService {
     @Transactional
     public ChatMessageEntity saveUserMessage(
             UUID conversationId, String messageText) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         ChatConversationEntity conversation = getActiveConversation(conversationId, userId);
 
@@ -95,7 +96,7 @@ public class ChatbotMessagePersistenceService {
     @Transactional
     public ChatMessageEntity saveAssistantMessage(
             UUID conversationId, String answer) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         ChatConversationEntity conversation = getActiveConversation(conversationId, userId);
 
@@ -116,7 +117,7 @@ public class ChatbotMessagePersistenceService {
     @Transactional
     public void submitFeedback(
             UUID messageId, ChatFeedbackRating rating, String feedbackText) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         ChatMessageEntity message = messageRepository
                 .findByIdAndConversation_UserId(messageId, userId)
@@ -166,13 +167,4 @@ public class ChatbotMessagePersistenceService {
         return normalized.substring(0, 57) + "...";
     }
 
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName();
-    }
 }

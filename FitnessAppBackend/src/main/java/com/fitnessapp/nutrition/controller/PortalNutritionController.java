@@ -30,7 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.UUID;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.PORTAL_DEV_NUTRITION_ENDPOINT;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_DEV_NUTRITION_ENDPOINT;
 
 @RestController
 @RequiredArgsConstructor
@@ -50,7 +50,7 @@ public class PortalNutritionController {
 
 
     @PostMapping(value = "/foods", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<FoodItemResponse> createCustomFoodWithImage(
+    public ResponseEntity<FoodItemResponse> createCustomFood(
             @Valid @RequestPart("request") CreateCustomFoodRequest request,
             @RequestPart(value = "image", required = false) MultipartFile image) {
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -93,7 +93,7 @@ public class PortalNutritionController {
     }
 
     @PostMapping(value = "/recipes", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ResponseEntity<RecipeResponse> createRecipeWithImage(
+    public ResponseEntity<RecipeResponse> createRecipe(
             @Valid @RequestPart("request") RecipeUpsertRequest request,
             @RequestPart(value = "image", required = false) MultipartFile image) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.createRecipe(request, image));

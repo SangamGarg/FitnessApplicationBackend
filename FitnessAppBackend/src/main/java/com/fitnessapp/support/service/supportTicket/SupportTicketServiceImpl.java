@@ -2,14 +2,16 @@ package com.fitnessapp.support.service.supportTicket;
 
 import com.fitnessapp.appAuth.model.entity.UserEntity;
 import com.fitnessapp.appAuth.repo.UserRepo;
+import com.fitnessapp.assets.service.FileStorageService;
 import com.fitnessapp.notification.dto.FcmNotificationRequest;
 import com.fitnessapp.notification.service.UserNotificationService;
 import com.fitnessapp.portal.audit.service.PortalAuditService;
 import com.fitnessapp.portal.portalAuth.model.enums.UserRole;
-import com.fitnessapp.assets.service.FileStorageService;
 import com.fitnessapp.portal.portalAuth.repository.PortalAccountRepository;
-import com.fitnessapp.support.models.dtos.SupportValidationDto;
+import com.fitnessapp.screenContent.model.AppScreenContentClientResponseDto;
+import com.fitnessapp.screenContent.service.AppScreenContentService;
 import com.fitnessapp.support.models.dtos.SupportIssueCategoryDto;
+import com.fitnessapp.support.models.dtos.SupportValidationDto;
 import com.fitnessapp.support.models.dtos.request.CreateSupportTicketRequestDTO;
 import com.fitnessapp.support.models.dtos.request.UpdateTicketStatusRequestDTO;
 import com.fitnessapp.support.models.dtos.response.SupportTicketHomeResponseDto;
@@ -24,14 +26,15 @@ import com.fitnessapp.support.repo.SupportTicketMessageRepository;
 import com.fitnessapp.support.repo.SupportTicketRepository;
 import com.fitnessapp.support.service.supportEmail.SupportEmailService;
 import com.fitnessapp.support.utils.SupportAttachmentValidator;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
+import com.fitnessapp.utils.appUtil.AppScreenContentKey;
+import com.fitnessapp.utils.portalUtil.PortalCurrentUser;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -46,6 +49,7 @@ import java.util.*;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class SupportTicketServiceImpl implements SupportTicketService {
+    private final AppScreenContentService appScreenContentService;
 
     private final SupportTicketRepository ticketRepository;
     private final SupportTicketMessageRepository messageRepository;
@@ -86,13 +90,12 @@ public class SupportTicketServiceImpl implements SupportTicketService {
                                 "image/webp"
                         ))
                         .build();
+        AppScreenContentClientResponseDto screenContent = appScreenContentService.getScreenContent(AppScreenContentKey.SUPPORT_TICKET.name());
 
         return SupportTicketHomeResponseDto.builder()
-                .title("Raise Support Ticket")
-                .subtitle("Replies within ~12 business hours")
-                .description(
-                        "Select a category and provide details about your issue. Attach the relevant files if any."
-                )
+                .title(screenContent.title() != null && !screenContent.title().isEmpty() ? screenContent.title() : "Raise Support Ticket")
+                .subtitle(screenContent.subTitle() != null && !screenContent.subTitle().isEmpty() ? screenContent.title() : "Replies within ~12 business hours")
+                .description(screenContent.description() != null && !screenContent.description().isEmpty() ? screenContent.title() : "Select a category and provide details about your issue. Attach the relevant files if any.")
                 .categories(categories)
                 .validation(validation)
                 .build();
@@ -103,7 +106,7 @@ public class SupportTicketServiceImpl implements SupportTicketService {
     public SupportTicketResponseDTO createTicket(
             CreateSupportTicketRequestDTO request,
             List<MultipartFile> attachments) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         log.info("Initiating ticket creation for user ID [{}] with {} attachment(s)",
                 userId, (attachments != null ? attachments.size() : 0));
 
@@ -154,7 +157,7 @@ public class SupportTicketServiceImpl implements SupportTicketService {
 
     @Override
     public List<SupportTicketResponseDTO> getUserTickets() {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         log.debug("Fetching support ticket history for user ID [{}]", userId);
         return ticketRepository.findAllByUserIdOrderByCreatedAtDesc(userId)
@@ -165,7 +168,7 @@ public class SupportTicketServiceImpl implements SupportTicketService {
 
     @Override
     public SupportTicketResponseDTO getTicketByNumber(String ticketNumber) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         log.debug("Fetching ticket [{}] for user ID [{}]", ticketNumber, userId);
         SupportTicketEntity ticket = ticketRepository.findByTicketNumber(ticketNumber)
@@ -213,7 +216,7 @@ public class SupportTicketServiceImpl implements SupportTicketService {
 
     @Override
     public List<SupportTicketMessageResponseDTO> getTicketMessages(String ticketNumber) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         SupportTicketEntity ticket = findTicket(ticketNumber);
         if (!ticket.getUserId().equals(userId)) {
@@ -241,7 +244,7 @@ public class SupportTicketServiceImpl implements SupportTicketService {
             String ticketNumber,
             String message
     ) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         SupportTicketEntity ticket = findTicket(ticketNumber);
         if (!ticket.getUserId().equals(userId)) {
@@ -258,14 +261,15 @@ public class SupportTicketServiceImpl implements SupportTicketService {
     @Override
     @Transactional
     public SupportTicketMessageResponseDTO addAdminMessage(
-            String actorEmail,
             String ticketNumber,
             String message,
             boolean internalNote
     ) {
+        String userEmail = PortalCurrentUser.getUserEmail();
+
         SupportTicketEntity ticket = findTicket(ticketNumber);
         SupportTicketMessageEntity saved = messageRepository.save(
-                new SupportTicketMessageEntity(ticket, actorEmail, message.trim(), internalNote)
+                new SupportTicketMessageEntity(ticket, userEmail, message.trim(), internalNote)
         );
         audit.record(
                 internalNote ? "SUPPORT_INTERNAL_NOTE_ADDED" : "SUPPORT_PUBLIC_REPLY_ADDED",
@@ -370,17 +374,6 @@ public class SupportTicketServiceImpl implements SupportTicketService {
                 .toUpperCase(Locale.ROOT);
 
         return "TCK-" + datePart + "-" + uniquePart;
-    }
-
-
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName();
     }
 
     private SupportTicketResponseDTO toResponseDTO(SupportTicketEntity entity) {

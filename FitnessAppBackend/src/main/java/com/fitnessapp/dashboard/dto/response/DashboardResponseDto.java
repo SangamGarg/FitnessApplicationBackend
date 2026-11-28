@@ -1,14 +1,14 @@
 package com.fitnessapp.dashboard.dto.response;
 
-import com.fitnessapp.dashboard.dto.BannerActionType;
-import com.fitnessapp.gamify.activity.models.dtos.responseDto.ActivitySummaryResponseDto;
 import com.fitnessapp.appAuth.model.enums.ActivityLevel;
 import com.fitnessapp.appAuth.model.enums.FitnessGoal;
 import com.fitnessapp.appAuth.model.enums.Gender;
-import com.fitnessapp.nutrition.model.dto.response.DailyNutritionHomeSummaryResponse;
+import com.fitnessapp.dashboard.dto.BannerActionType;
 import com.fitnessapp.exercise.model.dto.response.WorkoutAnalyticsOverviewResponse;
 import com.fitnessapp.gamify.achievement.model.AchievementResponseDto;
+import com.fitnessapp.gamify.activity.models.dtos.responseDto.ActivitySummaryResponseDto;
 import com.fitnessapp.gamify.challenge.model.dto.ChallengeResponseDto;
+import com.fitnessapp.nutrition.model.dto.response.DailyNutritionHomeSummaryResponse;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -16,7 +16,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 public record DashboardResponseDto(
-        List<AppBannerResponseDto> banners,
+        List<AppBannerResponse> banners,
         UserSummary user, ActivitySummaryResponseDto activity,
         DailyNutritionHomeSummaryResponse nutrition,
         WorkoutAnalyticsOverviewResponse workoutAnalytics,
@@ -25,7 +25,7 @@ public record DashboardResponseDto(
         AchievementSummary achievements, ChallengeSummary challenges,
         Instant generatedAt
 ) {
-    public record AppBannerResponseDto(
+    public record AppBannerResponse(
             Long id,
             String bannerKey,
             String title,
@@ -35,9 +35,8 @@ public record DashboardResponseDto(
             String mobileImageUrl,
             String actionLabel,
             BannerActionType actionType,
-            String actionValue,
-            Integer displayOrder,
-            boolean dismissible) {
+            String actionValue
+    ) {
     }
 
     public record UserSummary(String userId, String email, String name, String profileImageUrl,

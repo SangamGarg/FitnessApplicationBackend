@@ -11,6 +11,7 @@ import com.fitnessapp.notification.model.entity.UserNotificationOutboxEntity;
 import com.fitnessapp.notification.model.enums.NotificationOutboxStatus;
 import com.fitnessapp.notification.repo.UserNotificationOutboxRepository;
 import com.fitnessapp.notification.repo.UserNotificationRepository;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 import lombok.RequiredArgsConstructor;
@@ -97,7 +98,7 @@ public class UserNotificationServiceImpl implements UserNotificationService {
     @Override
     @Transactional(readOnly = true)
     public Page<UserNotificationResponseDto> getMyNotifications(boolean unreadOnly, Pageable pageable) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         Page<UserNotificationEntity> page = unreadOnly
                 ? notificationRepository.findAllByUser_IdAndReadAtIsNullOrderByCreatedAtDesc(userId, pageable)
                 : notificationRepository.findAllByUser_IdOrderByCreatedAtDesc(userId, pageable);
@@ -107,14 +108,16 @@ public class UserNotificationServiceImpl implements UserNotificationService {
     @Override
     @Transactional(readOnly = true)
     public UnreadNotificationCountResponseDto getMyUnreadCount() {
+        String userId = AppCurrentUser.getUserId();
+
         return new UnreadNotificationCountResponseDto(
-                notificationRepository.countByUser_IdAndReadAtIsNull(currentUserId()));
+                notificationRepository.countByUser_IdAndReadAtIsNull(userId));
     }
 
     @Override
     @Transactional
     public void markMyNotificationAsRead(UUID notificationId) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         if (!notificationRepository.existsByIdAndUser_Id(notificationId, userId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Notification not found");
         }
@@ -124,19 +127,11 @@ public class UserNotificationServiceImpl implements UserNotificationService {
     @Override
     @Transactional
     public MarkAllNotificationsReadResponseDto markAllMyNotificationsAsRead() {
+        String userId = AppCurrentUser.getUserId();
         return new MarkAllNotificationsReadResponseDto(
-                notificationRepository.markAllAsRead(currentUserId(), Instant.now()));
+                notificationRepository.markAllAsRead(userId, Instant.now()));
     }
 
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || !StringUtils.hasText(authentication.getName())
-                || "anonymousUser".equals(authentication.getName())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName();
-    }
 
     private void validateRequest(FcmNotificationRequest request) {
         if (request == null) throw new IllegalArgumentException("Notification request is required");

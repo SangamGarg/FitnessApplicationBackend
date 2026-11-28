@@ -5,12 +5,15 @@ import com.fitnessapp.dashboard.dto.entity.AppBannerEntity;
 import com.fitnessapp.dashboard.dto.request.BannerReorderRequestDto;
 import com.fitnessapp.dashboard.dto.request.BannerStatusRequestDto;
 import com.fitnessapp.dashboard.dto.request.BannerUpsertRequestDto;
+import com.fitnessapp.dashboard.dto.response.AppBannerResponseDto;
 import com.fitnessapp.dashboard.dto.response.DashboardResponseDto;
 import com.fitnessapp.dashboard.repo.AppBannerRepository;
+import com.fitnessapp.assets.service.FileStorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.time.Instant;
 import java.util.HashSet;
@@ -23,6 +26,7 @@ import java.util.Set;
 public class PortalDashboardServiceImpl implements PortalDashboardService {
 
     private final AppBannerRepository appBannerRepository;
+    private final FileStorageService fileStorageService;
 
     // --------------------------------------------------
     // GET ALL BANNERS
@@ -30,7 +34,7 @@ public class PortalDashboardServiceImpl implements PortalDashboardService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<DashboardResponseDto.AppBannerResponseDto> getAllBanners() {
+    public List<AppBannerResponseDto> getAllBanners() {
 
         log.info("Fetching all dashboard banners");
 
@@ -58,7 +62,7 @@ public class PortalDashboardServiceImpl implements PortalDashboardService {
 
     @Override
     @Transactional(readOnly = true)
-    public DashboardResponseDto.AppBannerResponseDto getBannerById(Long id) {
+    public AppBannerResponseDto getBannerById(Long id) {
 
         log.info("Fetching dashboard banner with ID: {}", id);
 
@@ -73,8 +77,8 @@ public class PortalDashboardServiceImpl implements PortalDashboardService {
 
     @Override
     @Transactional
-    public DashboardResponseDto.AppBannerResponseDto createBanner(
-            BannerUpsertRequestDto requestDto
+    public AppBannerResponseDto createBanner(
+            BannerUpsertRequestDto requestDto, MultipartFile image, MultipartFile mobileImage
     ) {
 
         log.info("Creating dashboard banner with key: {}", requestDto.bannerKey());
@@ -90,6 +94,12 @@ public class PortalDashboardServiceImpl implements PortalDashboardService {
         AppBannerEntity banner = new AppBannerEntity();
 
         applyRequestToEntity(banner, requestDto);
+        banner.setImageUrl(uploadRequiredImage(image));
+        banner.setImageStorageKey(null);
+        if (mobileImage != null && !mobileImage.isEmpty()) {
+            banner.setMobileImageUrl(fileStorageService.uploadFile(mobileImage, "dashboard"));
+            banner.setMobileImageStorageKey(null);
+        }
 
         Instant now = Instant.now();
 
@@ -113,9 +123,9 @@ public class PortalDashboardServiceImpl implements PortalDashboardService {
 
     @Override
     @Transactional
-    public DashboardResponseDto.AppBannerResponseDto updateBanner(
+    public AppBannerResponseDto updateBanner(
             Long id,
-            BannerUpsertRequestDto requestDto
+            BannerUpsertRequestDto requestDto, MultipartFile image, MultipartFile mobileImage
     ) {
 
         log.info("Updating dashboard banner with ID: {}", id);
@@ -134,6 +144,14 @@ public class PortalDashboardServiceImpl implements PortalDashboardService {
         }
 
         applyRequestToEntity(banner, requestDto);
+        if (image != null && !image.isEmpty()) {
+            banner.setImageUrl(fileStorageService.uploadFile(image, "dashboard"));
+            banner.setImageStorageKey(null);
+        }
+        if (mobileImage != null && !mobileImage.isEmpty()) {
+            banner.setMobileImageUrl(fileStorageService.uploadFile(mobileImage, "dashboard"));
+            banner.setMobileImageStorageKey(null);
+        }
         banner.setUpdatedAt(Instant.now());
 
         AppBannerEntity updatedBanner = appBannerRepository.save(banner);
@@ -169,7 +187,7 @@ public class PortalDashboardServiceImpl implements PortalDashboardService {
 
     @Override
     @Transactional
-    public DashboardResponseDto.AppBannerResponseDto updateBannerStatus(
+    public AppBannerResponseDto updateBannerStatus(
             Long id,
             BannerStatusRequestDto requestDto
     ) {
@@ -250,11 +268,11 @@ public class PortalDashboardServiceImpl implements PortalDashboardService {
     // ENTITY -> DTO
     // --------------------------------------------------
 
-    private DashboardResponseDto.AppBannerResponseDto toBannerDto(
+    private AppBannerResponseDto toBannerDto(
             AppBannerEntity banner
     ) {
 
-        return new DashboardResponseDto.AppBannerResponseDto(
+        return new AppBannerResponseDto(
                 banner.getId(),
                 banner.getBannerKey(),
                 banner.getTitle(),
@@ -266,7 +284,11 @@ public class PortalDashboardServiceImpl implements PortalDashboardService {
                 banner.getActionType(),
                 banner.getActionValue(),
                 banner.getDisplayOrder(),
-                banner.isDismissible()
+                banner.isDismissible(),
+                banner.isActive(),
+                banner.getStartAt(),
+                banner.getEndAt(),
+                banner.isTrackingEnabled()
         );
     }
 
@@ -284,14 +306,6 @@ public class PortalDashboardServiceImpl implements PortalDashboardService {
         banner.setSubTitle(requestDto.subTitle());
         banner.setDescription(requestDto.description());
 
-        banner.setImageUrl(requestDto.imageUrl().trim());
-        banner.setImageStorageKey(requestDto.imageStorageKey());
-
-        banner.setMobileImageUrl(requestDto.mobileImageUrl());
-        banner.setMobileImageStorageKey(
-                requestDto.mobileImageStorageKey()
-        );
-
         banner.setActionType(requestDto.actionType());
         banner.setActionValue(requestDto.actionValue());
         banner.setActionLabel(requestDto.actionLabel());
@@ -304,6 +318,13 @@ public class PortalDashboardServiceImpl implements PortalDashboardService {
 
         banner.setDismissible(requestDto.dismissible());
         banner.setTrackingEnabled(requestDto.trackingEnabled());
+    }
+
+    private String uploadRequiredImage(MultipartFile image) {
+        if (image == null || image.isEmpty()) {
+            throw new IllegalArgumentException("Banner image is required");
+        }
+        return fileStorageService.uploadFile(image, "dashboard");
     }
 
     // --------------------------------------------------

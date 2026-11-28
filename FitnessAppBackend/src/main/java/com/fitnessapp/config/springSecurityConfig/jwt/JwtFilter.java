@@ -26,9 +26,9 @@ import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_AUTH_ENDPOINT;
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_OTP_ENDPOINT;
-import static com.fitnessapp.utils.portalUtil.PortalUtil.PORTAL_BASE_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_AUTH_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_OTP_ENDPOINT;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_BASE_ENDPOINT;
 
 @Component
 @RequiredArgsConstructor

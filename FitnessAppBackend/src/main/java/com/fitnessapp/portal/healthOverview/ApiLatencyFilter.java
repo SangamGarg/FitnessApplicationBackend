@@ -10,10 +10,12 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
 
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_OVERVIEW_ENDPOINT;
+
 @Component
 @RequiredArgsConstructor
 public class ApiLatencyFilter extends OncePerRequestFilter {
-    private static final String HEALTH_PATH = "/api/v1/portal/overview";
+    private static final String HEALTH_PATH = PORTAL_OVERVIEW_ENDPOINT;
     private final ApiLatencyMetrics metrics;
 
     @Override

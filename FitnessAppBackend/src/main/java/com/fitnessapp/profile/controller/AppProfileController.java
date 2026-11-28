@@ -18,7 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_PROFILE_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_PROFILE_ENDPOINT;
 
 @RequiredArgsConstructor
 @Slf4j

@@ -6,6 +6,7 @@ import com.fitnessapp.portal.healthOverview.HealthResponseDto.JvmHealthDto;
 import com.zaxxer.hikari.HikariDataSource;
 import com.zaxxer.hikari.HikariPoolMXBean;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -18,11 +19,12 @@ import javax.sql.DataSource;
 import java.time.Instant;
 import java.util.Map;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.PORTAL_OVERVIEW_ENDPOINT;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_OVERVIEW_ENDPOINT;
 
 @RestController
 @RequestMapping(PORTAL_OVERVIEW_ENDPOINT)
 @RequiredArgsConstructor
+@Slf4j
 public class HealthController {
     private final JdbcTemplate jdbcTemplate;
     private final DataSource dataSource;
@@ -45,8 +47,15 @@ public class HealthController {
             return ResponseEntity.ok(Map.of("status", "UP", "database", "UP", "databaseLatencyMs", latencyMs,
                     "checkedAt", Instant.now()));
         } catch (Exception exception) {
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of(
-                    "status", "DOWN", "database", "DOWN", "checkedAt", Instant.now()));
+            log.warn("Database readiness check failed: {}",
+                    exception.getClass().getSimpleName());
+
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body(Map.of(
+                            "status", "DOWN",
+                            "database", "DOWN",
+                            "checkedAt", Instant.now()
+                    ));
         }
     }
 

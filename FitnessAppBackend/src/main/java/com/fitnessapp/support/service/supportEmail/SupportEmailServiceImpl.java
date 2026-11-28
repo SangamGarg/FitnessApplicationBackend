@@ -2,16 +2,20 @@ package com.fitnessapp.support.service.supportEmail;
 
 import com.fitnessapp.appAuth.model.entity.UserEntity;
 import com.fitnessapp.appAuth.repo.UserRepo;
+import com.fitnessapp.screenContent.model.AppScreenContentClientResponseDto;
+import com.fitnessapp.screenContent.service.AppScreenContentService;
 import com.fitnessapp.support.models.dtos.SupportEmailAttachment;
-import com.fitnessapp.support.models.dtos.SupportValidationDto;
 import com.fitnessapp.support.models.dtos.SupportIssueCategoryDto;
+import com.fitnessapp.support.models.dtos.SupportValidationDto;
 import com.fitnessapp.support.models.dtos.request.EmailFromUserRequestDto;
 import com.fitnessapp.support.models.dtos.response.EmailFromUserResponseDto;
 import com.fitnessapp.support.models.dtos.response.SupportEmailHomeResponseDto;
 import com.fitnessapp.support.models.entity.SupportTicketEntity;
 import com.fitnessapp.support.models.enums.SupportIssueCategory;
 import com.fitnessapp.support.utils.SupportAttachmentValidator;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import com.fitnessapp.utils.appUtil.AppResponseStatus;
+import com.fitnessapp.utils.appUtil.AppScreenContentKey;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import jakarta.persistence.EntityNotFoundException;
@@ -21,9 +25,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Async;
-import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -43,6 +44,7 @@ import java.util.UUID;
 public class SupportEmailServiceImpl implements SupportEmailService {
     private final JavaMailSender mailSender;
     private final TemplateEngine templateEngine;
+    private final AppScreenContentService appScreenContentService;
 
     @Value("${spring.mail.username}")
     private String fromEmail;
@@ -78,13 +80,12 @@ public class SupportEmailServiceImpl implements SupportEmailService {
                                 "image/webp"
                         ))
                         .build();
+        AppScreenContentClientResponseDto screenContent = appScreenContentService.getScreenContent(AppScreenContentKey.SUPPORT_EMAIL.name());
 
         return SupportEmailHomeResponseDto.builder()
-                .title("Email Support Desk")
-                .subtitle("Replies within ~12 business hours")
-                .description(
-                        "Tell us about your issue and our support team will help you."
-                )
+                .title(screenContent.title() != null && !screenContent.title().isEmpty() ? screenContent.title() : "Email Support Desk")
+                .subtitle(screenContent.subTitle() != null && !screenContent.subTitle().isEmpty() ? screenContent.title() : "Replies within ~12 business hours")
+                .description(screenContent.description() != null && !screenContent.description().isEmpty() ? screenContent.title() : "Tell us about your issue and our support team will help you.")
                 .categories(categories)
                 .validation(validation)
                 .diagnosticsEnabled(true)
@@ -97,7 +98,7 @@ public class SupportEmailServiceImpl implements SupportEmailService {
             EmailFromUserRequestDto request,
             List<MultipartFile> attachments) {
 
-        String userId = getAuthenticatedUserId();
+        String userId = AppCurrentUser.getUserId();
 
         UserEntity user = userRepo.findById(userId)
                 .orElseThrow(() ->
@@ -184,24 +185,6 @@ public class SupportEmailServiceImpl implements SupportEmailService {
                     "Unsupported attachment type"
             );
         };
-    }
-
-    private String getAuthenticatedUserId() {
-
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || authentication.getPrincipal() == null
-                || "anonymousUser".equals(authentication.getPrincipal())) {
-
-            throw new AccessDeniedException(
-                    "User authentication is required"
-            );
-        }
-
-        return authentication.getName();
     }
 
     @Async

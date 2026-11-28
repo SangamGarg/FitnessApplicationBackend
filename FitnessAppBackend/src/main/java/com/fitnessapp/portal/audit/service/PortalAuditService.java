@@ -3,6 +3,7 @@ package com.fitnessapp.portal.audit.service;
 import com.fitnessapp.portal.audit.model.PortalAuditEventEntity;
 import com.fitnessapp.portal.audit.model.PortalAuditResponseDto;
 import com.fitnessapp.portal.audit.repo.PortalAuditEventRepository;
+import com.fitnessapp.utils.portalUtil.PortalCurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -64,8 +65,9 @@ public class PortalAuditService {
 
     @Transactional
     public void record(String action, String resourceType, String resourceId, String details) {
+        String userEmail = PortalCurrentUser.getUserEmail();
         events.save(new PortalAuditEventEntity(
-                getCurrentUserPortal(),
+                userEmail,
                 action,
                 resourceType,
                 resourceId,
@@ -73,22 +75,5 @@ public class PortalAuditService {
         ));
     }
 
-    public String getCurrentUserPortal() {
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || authentication.getName() == null
-                || authentication.getName().isBlank()
-                || "anonymousUser".equals(authentication.getName())) {
-
-            throw new IllegalStateException(
-                    "No authenticated user found"
-            );
-        }
-
-        return authentication.getName();
-    }
 
 }

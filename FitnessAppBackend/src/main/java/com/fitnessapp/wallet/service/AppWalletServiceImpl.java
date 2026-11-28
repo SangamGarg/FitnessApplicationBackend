@@ -3,6 +3,10 @@ package com.fitnessapp.wallet.service;
 import com.fitnessapp.appAuth.model.entity.UserEntity;
 import com.fitnessapp.appAuth.model.enums.MobileAccountStatus;
 import com.fitnessapp.appAuth.repo.UserRepo;
+import com.fitnessapp.screenContent.model.AppScreenContentClientResponseDto;
+import com.fitnessapp.screenContent.service.AppScreenContentService;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
+import com.fitnessapp.utils.appUtil.AppScreenContentKey;
 import com.fitnessapp.wallet.model.PurchaseStatus;
 import com.fitnessapp.wallet.model.WalletCashoutStatus;
 import com.fitnessapp.wallet.model.WalletTransactionType;
@@ -18,8 +22,6 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -43,6 +45,7 @@ public class AppWalletServiceImpl implements AppWalletService {
     private final WalletPackageRepository packageRepo;
     private final WalletPurchaseRepository purchaseRepo;
     private final WalletCashoutRepository cashoutRepo;
+    private final AppScreenContentService appScreenContentService;
 
     @Value("${wallet.cashout.threshold-coins:1000}")
     private double thresholdCoins;
@@ -63,27 +66,29 @@ public class AppWalletServiceImpl implements AppWalletService {
     @Override
     @Transactional(readOnly = true)
     public WalletHomeResponseDto getWalletHome() {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         long balance = wallets.findByUserId(userId)
                 .map(WalletAccountEntity::getBalanceCoins)
                 .orElse(0L);
 
         double progress = Math.min(1.0, (double) balance / thresholdCoins);
         double rupeeValue = balance / rupeeConversionRate;
+        AppScreenContentClientResponseDto screenContentHome = appScreenContentService.getScreenContent(AppScreenContentKey.WALLET_SCREEN_HOME.name());
+        AppScreenContentClientResponseDto screenContentBalance = appScreenContentService.getScreenContent(AppScreenContentKey.WALLET_SCREEN_BALANCE.name());
 
         WalletHomeResponseDto.BalanceBoxDto balanceBox = WalletHomeResponseDto.BalanceBoxDto.builder()
-                .title("Current MP Coins Balance")
-                .threshouldReqString(String.format("Min %.0f required for cashout", thresholdCoins))
-                .eligibleString("Eligible for cashout")
+                .title(screenContentBalance.title() == null || screenContentBalance.title().isEmpty() ? "Current MP Coins Balance" : screenContentBalance.title())
+                .threshouldReqString(screenContentBalance.description() == null || screenContentBalance.description().isEmpty() ? String.format("Min %.0f required for cashout", thresholdCoins) : (int) thresholdCoins + " " + screenContentBalance.description())
+                .eligibleString(screenContentBalance.subTitle() == null || screenContentBalance.subTitle().isEmpty() ? "Eligible for cashout" : screenContentBalance.subTitle())
                 .currentBalance(balance)
                 .thresholdProgress(progress)
                 .currencyValue(rupeeValue)
                 .build();
 
         return WalletHomeResponseDto.builder()
-                .title("MP Coins Wallet")
-                .subtitle("Track & redeem MP Coins")
-                .description("You can buy, earn & redeem these coins for real money once you reach the threshold.")
+                .title(screenContentHome.title() == null || screenContentHome.title().isEmpty() ? "MP Coins Wallet" : screenContentHome.title())
+                .subtitle(screenContentHome.subTitle() == null || screenContentHome.subTitle().isEmpty() ? "Track & redeem MP Coins" : screenContentHome.subTitle())
+                .description(screenContentHome.description() == null || screenContentHome.description().isEmpty() ? "You can buy, earn & redeem these coins for real money once you reach the threshold." : screenContentHome.description())
                 .balanceBox(balanceBox)
                 .build();
     }
@@ -97,10 +102,11 @@ public class AppWalletServiceImpl implements AppWalletService {
                         .description(rule.getDescription())
                         .build())
                 .toList();
+        AppScreenContentClientResponseDto screenContent = appScreenContentService.getScreenContent(AppScreenContentKey.WALLET_SCREEN_RULES.name());
 
         return WalletRulesResponseDto.builder()
-                .header("MP Coins Guide & Terms")
-                .subheader("Rules for earning, redeeming, and managing your coin balance")
+                .header(screenContent.title() == null || screenContent.title().isEmpty() ? "MP Coins Guide & Terms" : screenContent.title())
+                .subheader(screenContent.subTitle() == null || screenContent.subTitle().isEmpty() ? "Rules for earning, redeeming, and managing your coin balance" : screenContent.subTitle())
                 .rules(rules)
                 .build();
     }
@@ -108,7 +114,7 @@ public class AppWalletServiceImpl implements AppWalletService {
     @Override
     @Transactional
     public WalletEarnResponseDto getWalletEarn() {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         UserEntity user = findUser(userId);
 
         WalletReferralEntity referral = referralRepo.findByUserId(userId)
@@ -146,17 +152,19 @@ public class AppWalletServiceImpl implements AppWalletService {
                 .toList();
 
         WalletEarnResponseDto.ReferralBoxDto referralBox = WalletEarnResponseDto.ReferralBoxDto.builder()
-                .header("Your unique referral code")
+                .header("Your referral code")
                 .referralCode(referral.getReferralCode())
                 .totalEarnedMpCoins(referral.getTotalEarnedMpCoins())
                 .friendInvitedText("Friends Invited")
                 .totalFriendsInvited(referral.getTotalFriendsInvited())
                 .build();
+        AppScreenContentClientResponseDto screenContent = appScreenContentService.getScreenContent(AppScreenContentKey.WALLET_SCREEN_EARN.name());
+
 
         return WalletEarnResponseDto.builder()
-                .title(String.format("Invite friend, earn %.0f MP each", (double) referralRewardCoins))
-                .subtitle("Refer to your friend and get MP coins each after first challenge completed by friend")
-                .description("Share your referral code with friends and earn rewards when they join and complete their first challenge.")
+                .title(screenContent.title() == null || screenContent.title().isEmpty() ? String.format("Invite friend, earn %.0f MP each", (double) referralRewardCoins) : screenContent.title())
+                .subtitle(screenContent.subTitle() == null || screenContent.subTitle().isEmpty() ? "Refer to your friend and get MP coins each after first challenge completed by friend" : screenContent.subTitle())
+                .description(screenContent.description() == null || screenContent.description().isEmpty() ? "Share your referral code with friends and earn rewards when they join and complete their first challenge." : screenContent.description())
                 .referralBox(referralBox)
                 .referredFriends(referredFriends)
                 .build();
@@ -251,11 +259,12 @@ public class AppWalletServiceImpl implements AppWalletService {
                         .description(pkg.getDescription())
                         .build())
                 .toList();
+        AppScreenContentClientResponseDto screenContent = appScreenContentService.getScreenContent(AppScreenContentKey.WALLET_SCREEN_BUY.name());
 
         return WalletBuyResponseDto.builder()
-                .title("Buy MP Coins")
-                .subtitle("Get more coins to unlock premium features")
-                .description("Choose a package that best suits your needs. Extra bonus coins on higher packages!")
+                .title(screenContent.title() == null || screenContent.title().isEmpty() ? "Buy MP Coins" : screenContent.title())
+                .subtitle(screenContent.subTitle() == null || screenContent.subTitle().isEmpty() ? "Get more coins to unlock premium features" : screenContent.subTitle())
+                .description(screenContent.description() == null || screenContent.description().isEmpty() ? "Choose a package that best suits your needs. Extra bonus coins on higher packages!" : screenContent.description())
                 .packages(packages)
                 .build();
     }
@@ -263,7 +272,7 @@ public class AppWalletServiceImpl implements AppWalletService {
     @Override
     @Transactional
     public void initiatePurchase(Long packageId, String transactionId) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         UserEntity user = findUser(userId);
 
         WalletPackageEntity pkg = packageRepo.findById(packageId)
@@ -322,7 +331,7 @@ public class AppWalletServiceImpl implements AppWalletService {
     @Override
     @Transactional(readOnly = true)
     public WalletBalanceResponseDto getBalance() {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         UserEntity user = findUser(userId);
         return wallets.findByUserId(userId)
                 .map(wallet -> new WalletBalanceResponseDto(user.getId(), wallet.getBalanceCoins(), wallet.getUpdatedAt()))
@@ -334,9 +343,10 @@ public class AppWalletServiceImpl implements AppWalletService {
     @Transactional(readOnly = true)
     public Page<WalletTransactionResponseDto> getTransactions(int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         findUser(userId);
-        return transactions.findAllByWalletUserIdOrderByCreatedAtDesc(userId, pageable).map(this::toResponse);
+        Page<WalletTransactionResponseDto> map = transactions.findAllByWalletUserIdOrderByCreatedAtDesc(userId, pageable).map(this::toResponse);
+        return map;
     }
 
     @Override
@@ -346,11 +356,12 @@ public class AppWalletServiceImpl implements AppWalletService {
                 new WalletCashoutResponseDto.CashoutMethodDto("UPI", "UPI Transfer", "upi_icon", "Enter UPI ID (e.g. user@upi)"),
                 new WalletCashoutResponseDto.CashoutMethodDto("BANK", "Bank Transfer", "bank_icon", "Enter Account No, IFSC, Holder Name")
         );
+        AppScreenContentClientResponseDto screenContent = appScreenContentService.getScreenContent(AppScreenContentKey.WALLET_SCREEN_CASHOUT.name());
 
         return WalletCashoutResponseDto.builder()
-                .title("Cashout MP Coins")
-                .subtitle("Convert your hard-earned coins to real money")
-                .description("You can request a cashout once you reach the minimum threshold. Payments are usually processed within 24-48 hours.")
+                .title(screenContent.title() == null || screenContent.title().isEmpty() ? "Cashout MP Coins" : screenContent.title())
+                .subtitle(screenContent.subTitle() == null || screenContent.subTitle().isEmpty() ? "Convert your hard-earned coins to real money" : screenContent.subTitle())
+                .description(screenContent.description() == null || screenContent.description().isEmpty() ? "You can request a cashout once you reach the minimum threshold. Payments are usually processed within 24-48 hours." : screenContent.description())
                 .minCoinsRequired((long) thresholdCoins)
                 .conversionRate(rupeeConversionRate)
                 .methods(methods)
@@ -360,7 +371,7 @@ public class AppWalletServiceImpl implements AppWalletService {
     @Override
     @Transactional
     public void requestCashout(WalletCashoutRequestDto request) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         UserEntity user = findUser(userId);
 
         if (request.getAmountCoins() < thresholdCoins) {
@@ -561,15 +572,5 @@ public class AppWalletServiceImpl implements AppWalletService {
                 transaction.getIdempotencyKey(),
                 transaction.getCreatedAt()
         );
-    }
-
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName();
     }
 }

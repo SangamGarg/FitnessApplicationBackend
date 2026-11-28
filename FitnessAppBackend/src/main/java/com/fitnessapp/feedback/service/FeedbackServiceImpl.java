@@ -9,6 +9,7 @@ import com.fitnessapp.feedback.model.FeedbackEntity;
 import com.fitnessapp.feedback.model.FeedbackRequestDto;
 import com.fitnessapp.feedback.model.FeedbackResponseDto;
 import com.fitnessapp.feedback.repo.FeedbackRepository;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import com.fitnessapp.utils.appUtil.AppResponseStatus;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -34,7 +35,7 @@ public class FeedbackServiceImpl implements FeedbackService {
     @Transactional
     public FeedbackResponseDto postFeedback(FeedbackRequestDto request) {
 
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         UserDetailsEntity user = userDetailsRepo.findByUserId(userId);
         if (user == null) {
             throw new EntityNotFoundException("User not found");
@@ -111,19 +112,4 @@ public class FeedbackServiceImpl implements FeedbackService {
         return FeedbackResponseDto.builder().status(AppResponseStatus.FAILED.name()).statusCode(status.value()).message(message).build();
     }
 
-    private String currentUserId() {
-
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || authentication.getName() == null
-                || "anonymousUser".equals(authentication.getName())) {
-
-            throw new AccessDeniedException("Authentication required");
-        }
-
-        return authentication.getName();
-    }
 }

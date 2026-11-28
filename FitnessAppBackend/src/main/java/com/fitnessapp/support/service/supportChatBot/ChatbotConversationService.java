@@ -2,22 +2,22 @@ package com.fitnessapp.support.service.supportChatBot;
 
 import com.fitnessapp.support.chatbot.exception.ChatConversationNotFoundException;
 import com.fitnessapp.support.models.chatBotModel.dto.request.CreateChatConversationRequest;
+import com.fitnessapp.support.models.chatBotModel.dto.request.UpdateConversationStatusRequestDTO;
 import com.fitnessapp.support.models.chatBotModel.dto.response.ChatConversationResponse;
 import com.fitnessapp.support.models.chatBotModel.dto.response.ChatMessageResponse;
 import com.fitnessapp.support.models.chatBotModel.dto.response.ChatPageResponse;
 import com.fitnessapp.support.models.chatBotModel.entity.ChatConversationEntity;
+import com.fitnessapp.support.models.chatBotModel.enums.ChatConversationStatus;
 import com.fitnessapp.support.repo.ChatConversationRepository;
 import com.fitnessapp.support.repo.ChatMessageRepository;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.NonNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Collections;
 import java.util.UUID;
@@ -33,7 +33,7 @@ public class ChatbotConversationService {
     @Transactional
     public ChatConversationResponse createConversation(
             CreateChatConversationRequest request) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         String title = request == null ? null : normalizeTitle(request.title());
 
@@ -46,9 +46,9 @@ public class ChatbotConversationService {
     }
 
     @Transactional(readOnly = true)
-    public ChatPageResponse<ChatConversationResponse> getConversations(
+    public ChatPageResponse<ChatConversationResponse> getConversationsList(
             int page, int size) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         Page<ChatConversationResponse> result = conversationRepository
                 .findByUserIdOrderByLastMessageAtDesc(
@@ -90,7 +90,7 @@ public class ChatbotConversationService {
     }
 
     ChatConversationEntity getOwnedConversation(UUID conversationId) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         return conversationRepository.findByIdAndUserId(conversationId, userId)
                 .orElseThrow(ChatConversationNotFoundException::new);
     }
@@ -102,14 +102,39 @@ public class ChatbotConversationService {
         return title.trim();
     }
 
+    @Transactional
+    public ChatConversationResponse changeConversationStatus(            UUID conversationId,            UpdateConversationStatusRequestDTO dto) {
+        String userId = AppCurrentUser.getUserId();
 
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
+        ChatConversationEntity conversation = conversationRepository                .findByIdAndUserId(conversationId, userId)                .orElseThrow(ChatConversationNotFoundException::new);
+
+        ChatConversationStatus currentStatus = conversation.getStatus();
+        ChatConversationStatus newStatus = getChatConversationStatus(dto, currentStatus);
+
+        conversation.setStatus(newStatus);
+
+        return ChatConversationResponse.from(
+                conversationRepository.save(conversation));
+    }
+
+    private static @NonNull ChatConversationStatus getChatConversationStatus(UpdateConversationStatusRequestDTO dto, ChatConversationStatus currentStatus) {
+        ChatConversationStatus newStatus = dto.getStatus();
+
+        if (newStatus == null) {
+            throw new IllegalArgumentException(
+                    "Conversation status cannot be null");
         }
-        return authentication.getName();
+
+        if (currentStatus == newStatus) {
+            throw new IllegalStateException(
+                    "Conversation is already in the desired state");
+        }
+
+        if (!currentStatus.canTransitionTo(newStatus)) {
+            throw new IllegalStateException(
+                    "Invalid conversation status transition: "
+                            + currentStatus + " -> " + newStatus);
+        }
+        return newStatus;
     }
 }

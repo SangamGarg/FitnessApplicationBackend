@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.UUID;
 
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_GAMIFICATION_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_GAMIFICATION_ENDPOINT;
 
 @RestController
 @RequestMapping(APP_GAMIFICATION_ENDPOINT)

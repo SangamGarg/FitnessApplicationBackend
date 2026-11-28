@@ -15,6 +15,7 @@ import com.fitnessapp.appAuth.repo.UserDetailsRepo;
 import com.fitnessapp.appAuth.repo.UserRepo;
 import com.fitnessapp.appAuth.utils.AppAuthUtils;
 import com.fitnessapp.config.springSecurityConfig.jwt.jwtService.JwtTokenService;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import com.fitnessapp.utils.appUtil.AppResponseStatus;
 import com.fitnessapp.wallet.service.AppWalletService;
 import com.google.firebase.auth.AuthErrorCode;
@@ -27,8 +28,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
@@ -219,18 +218,14 @@ public class AppAuthServiceImpl implements AppAuthService {
     @Override
     @Transactional
     public ResponseEntity<Void> logout(RefreshTokenRequestDto request, boolean logoutEverywhere) {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || authentication.getName() == null || "anonymousUser".equals(authentication.getName()) || !authentication.isAuthenticated()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
-        }
 
-        String uid = authentication.getName();
         Instant now = Instant.now();
+        String userId = AppCurrentUser.getUserId();
 
         try {
             if (logoutEverywhere) {
                 // Revoke all currently active refresh-token records for this user.
-                refreshTokenRepo.findActiveByUserIdForUpdate(uid).forEach(token -> token.setRevokedAt(now));
+                refreshTokenRepo.findActiveByUserIdForUpdate(userId).forEach(token -> token.setRevokedAt(now));
                 refreshTokenRepo.flush();
                 return ResponseEntity.noContent().build();
             }
@@ -246,7 +241,7 @@ public class AppAuthServiceImpl implements AppAuthService {
 
             // Idempotent response: don't disclose whether a token exists or belongs to
             // another account. Only revoke it when it belongs to the authenticated user.
-            if (stored != null && uid.equals(stored.getUserId())) {
+            if (stored != null && userId.equals(stored.getUserId())) {
                 // A refresh-token family represents one app session/device. Revoke every
                 // token in that family, including consumed predecessors and the latest token.
                 refreshTokenRepo.findByFamilyIdForUpdate(stored.getFamilyId()).forEach(token -> {
@@ -287,12 +282,12 @@ public class AppAuthServiceImpl implements AppAuthService {
     @Override
     public ResponseEntity<UserDetailsResponseDto> getUserDetails() {
         try {
-            String id = AppAuthUtils.getUserIdFromTokenInHeader();
-            UserEntity userEntity = userRepo.findById(id != null ? id : "").orElse(null);
+            String userId = AppCurrentUser.getUserId();
+            UserEntity userEntity = userRepo.findById(userId != null ? userId : "").orElse(null);
             if (userEntity == null) {
                 return errorResponseDetails(HttpStatus.NOT_FOUND, "User not found or exists");
             }
-            UserDetailsEntity user = userDetailsRepo.findByUserId(id);
+            UserDetailsEntity user = userDetailsRepo.findByUserId(userId);
             if (user != null) {
                 UserDetailsDto userDetailsDto = AppAuthUtils.userDetailsEntityToUserDetailsDto(user);
 
@@ -313,14 +308,14 @@ public class AppAuthServiceImpl implements AppAuthService {
     @Override
     public ResponseEntity<UserDetailsResponseDto> addDetailsOfUser(UserDetailsDto dto) {
         try {
-            String id = AppAuthUtils.getUserIdFromTokenInHeader();
+            String userId = AppCurrentUser.getUserId();
             // Fetch user from DB
-            UserEntity user = userRepo.findById(id != null ? id : "").orElse(null);
+            UserEntity user = userRepo.findById(userId != null ? userId : "").orElse(null);
             if (user == null) {
                 return errorResponseDetails(HttpStatus.NOT_FOUND, "User not found or exists");
             }
             // Fetch existing user details
-            UserDetailsEntity existingUserDetails = userDetailsRepo.findByUserId(id);
+            UserDetailsEntity existingUserDetails = userDetailsRepo.findByUserId(userId);
 
             if (existingUserDetails != null && existingUserDetails.getUser().getId().equals(user.getId())) {
                 log.warn("User details already exist");
@@ -349,10 +344,10 @@ public class AppAuthServiceImpl implements AppAuthService {
     @Override
     public ResponseEntity<UserDetailsResponseDto> patchDetailsOfUser(UserPatchRequestDto userDetailsDto) {
         try {
-            String id = AppAuthUtils.getUserIdFromTokenInHeader();
+            String userId = AppCurrentUser.getUserId();
 
             // Fetch existing user details
-            UserDetailsEntity existingUserDetails = userDetailsRepo.findByUserId(id);
+            UserDetailsEntity existingUserDetails = userDetailsRepo.findByUserId(userId);
 
             if (existingUserDetails == null) {
                 log.warn("User Not Found with given id");
@@ -362,7 +357,7 @@ public class AppAuthServiceImpl implements AppAuthService {
             UserDetailsEntity saved = userDetailsRepo.save(Objects.requireNonNull(AppAuthUtils.patchLogic(userDetailsDto, existingUserDetails)));
 
 
-            log.info("User details updated for user {}", id);
+            log.info("User details updated for user {}", userId);
 
             // Map back updated data to DTO
             UserDetailsDto updatedDto = AppAuthUtils.userDetailsEntityToUserDetailsDto(saved);
@@ -382,8 +377,8 @@ public class AppAuthServiceImpl implements AppAuthService {
     @Override
     @Transactional
     public ResponseEntity<Void> deleteUser() {
-        String uid = AppAuthUtils.getUserIdFromTokenInHeader();
-        UserEntity user = userRepo.findById(uid != null ? uid : "").orElse(null);
+        String userId = AppCurrentUser.getUserId();
+        UserEntity user = userRepo.findById(userId != null ? userId : "").orElse(null);
         if (user == null) {
             return ResponseEntity.notFound().build();
         }
@@ -391,11 +386,11 @@ public class AppAuthServiceImpl implements AppAuthService {
         // Remove application rows in the transaction first, then delete the external Firebase
         // identity last. If Firebase deletion fails, throwing rolls back the database transaction
         // so the client can retry with its still-valid identity.
-        refreshTokenRepo.deleteByUserId(uid);
+        refreshTokenRepo.deleteByUserId(userId);
         userRepo.delete(user);
         userRepo.flush();
         try {
-            FirebaseAuth.getInstance().deleteUser(uid);
+            FirebaseAuth.getInstance().deleteUser(userId);
         } catch (FirebaseAuthException ex) {
             if (ex.getAuthErrorCode() != AuthErrorCode.USER_NOT_FOUND) {
                 log.error("Firebase account deletion failed; database transaction will roll back");

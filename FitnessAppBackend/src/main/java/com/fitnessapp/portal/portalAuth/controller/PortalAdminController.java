@@ -1,11 +1,9 @@
 package com.fitnessapp.portal.portalAuth.controller;
 
-import com.fitnessapp.portal.audit.model.PortalAuditEventEntity;
 import com.fitnessapp.portal.portalAuth.model.dto.request.CreateDeveloperRequestDto;
 import com.fitnessapp.portal.portalAuth.model.dto.request.EnabledRequestDto;
 import com.fitnessapp.portal.portalAuth.model.dto.request.UpdatePortalAccountRequestDto;
 import com.fitnessapp.portal.portalAuth.model.dto.response.PortalAccountResponseDto;
-import com.fitnessapp.portal.portalAuth.model.dto.response.PortalAuditEventResponseDto;
 import com.fitnessapp.portal.portalAuth.model.enums.UserRole;
 import com.fitnessapp.portal.portalAuth.service.PortalAccountAdminService;
 import jakarta.validation.Valid;
@@ -24,7 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.PORTAL_ADMIN_BASE_ENDPOINT;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_ADMIN_BASE_ENDPOINT;
 
 @RestController
 @RequiredArgsConstructor

@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_OTP_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_OTP_ENDPOINT;
 
 @Slf4j
 @RestController

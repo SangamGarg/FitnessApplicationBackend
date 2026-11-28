@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.PORTAL_ADMIN_AUDIT_ENDPOINT;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_ADMIN_AUDIT_ENDPOINT;
 
 @RestController
 @Slf4j

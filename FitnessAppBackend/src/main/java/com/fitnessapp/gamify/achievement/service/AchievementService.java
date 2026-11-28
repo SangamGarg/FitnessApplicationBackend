@@ -11,6 +11,7 @@ import com.fitnessapp.gamify.gamification.model.enums.GameSessionStatus;
 import com.fitnessapp.gamify.gamification.repository.GameSessionRepository;
 import com.fitnessapp.gamify.gamification.repository.UserStreakRepository;
 import com.fitnessapp.gamify.gamification.service.GamificationRewardService;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -60,7 +61,7 @@ public class AchievementService {
 
     @Transactional(readOnly = true)
     public List<AchievementResponseDto> list() {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         Map<AchievementCode, UserAchievementEntity> unlocked = new EnumMap<>(AchievementCode.class);
         achievements.findAllByUserIdOrderByUnlockedAtDesc(userId).forEach(a -> unlocked.put(a.getCode(), a));
         return Arrays.stream(AchievementCode.values()).map(c -> {
@@ -105,15 +106,5 @@ public class AchievementService {
             case HUNDRED_GAME_REPS -> 15;
             case SEVEN_DAY_STREAK -> 25;
         };
-    }
-
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName();
     }
 }

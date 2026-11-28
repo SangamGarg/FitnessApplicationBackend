@@ -21,6 +21,7 @@ import com.fitnessapp.profile.model.entity.UserBadgeEntity;
 import com.fitnessapp.profile.repository.BadgeRepository;
 import com.fitnessapp.profile.repository.ProgressGalleryRepository;
 import com.fitnessapp.profile.repository.UserBadgeRepository;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import com.fitnessapp.wallet.service.AppWalletService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -64,7 +65,7 @@ public class ProfileServiceImpl implements ProfileService {
     @Transactional(readOnly = true)
     public ProfileHomeResponseDto getProfileHome() {
         log.debug("Fetching profile home data");
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         UserEntity user = userRepo.findById(userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User account not found"));
         UserDetailsEntity details = userDetailsRepo.findByUserId(userId);
@@ -119,7 +120,7 @@ public class ProfileServiceImpl implements ProfileService {
     public List<BadgeResponseDto> getAllBadges() {
         log.debug("Fetching all active badges");
 
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         Map<Long, Instant> unlocked = unlockedByBadgeId(userId);
 
         List<BadgeResponseDto> badges = badgeRepository.findByActiveTrueOrderByIdAsc().stream()
@@ -135,7 +136,7 @@ public class ProfileServiceImpl implements ProfileService {
     public List<BadgeResponseDto> getUnlockedBadges() {
         log.debug("Fetching unlocked badges");
 
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         List<BadgeResponseDto> badges =
                 userBadgeRepository.findByUserIdAndUnlockedTrueOrderByUnlockedAtDesc(userId).stream()
@@ -153,7 +154,7 @@ public class ProfileServiceImpl implements ProfileService {
     public List<BadgeResponseDto> getLockedBadges() {
         log.debug("Fetching locked badges");
 
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         Map<Long, Instant> unlocked = unlockedByBadgeId(userId);
 
         List<BadgeResponseDto> badges = badgeRepository.findByActiveTrueOrderByIdAsc().stream()
@@ -170,7 +171,7 @@ public class ProfileServiceImpl implements ProfileService {
     public BadgeResponseDto getBadgeDetails(Long badgeId) {
         log.debug("Fetching badge details. Badge ID: {}", badgeId);
 
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         BadgeEntity badge = badgeRepository.findByIdAndActiveTrue(badgeId)
                 .orElseThrow(() -> {
@@ -244,7 +245,7 @@ public class ProfileServiceImpl implements ProfileService {
                     "Caption must be 500 characters or fewer");
         }
 
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         UserEntity user = userRepo.findById(userId)
                 .orElseThrow(() -> {
@@ -312,7 +313,7 @@ public class ProfileServiceImpl implements ProfileService {
         log.debug("Fetching progress gallery. Page: {}, Size: {}",
                 pageable.getPageNumber(), pageable.getPageSize());
 
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         Page<ProgressGalleryResponseDto> response = progressGalleryRepository
                 .findByUserIdOrderByUploadedAtDesc(userId, pageable)
@@ -329,7 +330,7 @@ public class ProfileServiceImpl implements ProfileService {
     public ProgressGalleryResponseDto getProgressImage(Long imageId) {
         log.debug("Fetching progress image. Image ID: {}", imageId);
 
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         ProgressGalleryEntity image = progressGalleryRepository.findByIdAndUserId(imageId, userId)
                 .orElseThrow(() -> {
@@ -348,7 +349,7 @@ public class ProfileServiceImpl implements ProfileService {
     public void deleteProgressImage(Long imageId) {
         log.info("Starting progress image deletion. Image ID: {}", imageId);
 
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         ProgressGalleryEntity image = progressGalleryRepository.findByIdAndUserId(imageId, userId)
                 .orElseThrow(() -> {
@@ -649,21 +650,4 @@ public class ProfileServiceImpl implements ProfileService {
         }
     }
 
-
-    private String currentUserId() {
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null ||
-                !authentication.isAuthenticated() ||
-                authentication.getName() == null ||
-                "anonymousUser".equals(authentication.getName())) {
-
-            log.warn("Unauthenticated attempt to access profile service");
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-
-        return authentication.getName();
-    }
 }

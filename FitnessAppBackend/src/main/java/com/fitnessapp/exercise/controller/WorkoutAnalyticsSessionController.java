@@ -25,7 +25,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_EXERCISE_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_EXERCISE_ENDPOINT;
 
 @RestController
 @RequestMapping(APP_EXERCISE_ENDPOINT + "/workouts")

@@ -3,17 +3,10 @@ package com.fitnessapp.appAuth.utils;
 import com.fitnessapp.appAuth.model.dtos.UserDetailsDto;
 import com.fitnessapp.appAuth.model.dtos.requestDto.UserPatchRequestDto;
 import com.fitnessapp.appAuth.model.entity.UserDetailsEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 
 public final class AppAuthUtils {
 
     private AppAuthUtils() {
-    }
-
-    public static String getUserIdFromTokenInHeader() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        return authentication != null ? authentication.getName() : null;
     }
 
     public static UserDetailsDto userDetailsEntityToUserDetailsDto(UserDetailsEntity user) {

@@ -14,7 +14,7 @@ import java.util.UUID;
 @Entity
 @Table(name = "nutrition_food_items", indexes = {
         @Index(name = "idx_food_name", columnList = "name"),
-        @Index(name = "idx_food_owner_name", columnList = "owner_user_id, name")
+        @Index(name = "idx_food_owner_name", columnList = "owner, name")
 })
 @Getter
 @Setter
@@ -25,7 +25,7 @@ public class FoodItemEntity {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(name = "owner_user_id")
+    @Column(name = "owner")
     private String owner;
 
     @Column(nullable = false, length = 160)

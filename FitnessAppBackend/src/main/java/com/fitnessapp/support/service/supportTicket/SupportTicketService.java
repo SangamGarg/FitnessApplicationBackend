@@ -45,7 +45,7 @@ public interface SupportTicketService {
 
     SupportTicketMessageResponseDTO addUserMessage(String userEmail, String ticketNumber, String message);
 
-    SupportTicketMessageResponseDTO addAdminMessage(String actorEmail, String ticketNumber, String message, boolean internalNote);
+    SupportTicketMessageResponseDTO addAdminMessage(String ticketNumber, String message, boolean internalNote);
 
     SupportTicketResponseDTO updateTicketStatus(String ticketNumber, UpdateTicketStatusRequestDTO request);
 }

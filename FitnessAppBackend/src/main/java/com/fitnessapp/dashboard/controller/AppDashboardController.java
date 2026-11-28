@@ -8,7 +8,7 @@ import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_DASHBOARD_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_DASHBOARD_ENDPOINT;
 
 @RestController
 @RequestMapping(APP_DASHBOARD_ENDPOINT)

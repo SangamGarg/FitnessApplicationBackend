@@ -30,7 +30,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.PORTAL_ADMIN_WALLET_ENDPOINT;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_ADMIN_WALLET_ENDPOINT;
 
 @RestController
 @RequestMapping(PORTAL_ADMIN_WALLET_ENDPOINT)

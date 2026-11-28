@@ -15,7 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.PORTAL_DEV_CHALLENGE_ENDPOINT;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_DEV_CHALLENGE_ENDPOINT;
 
 @RestController
 @RequestMapping(PORTAL_DEV_CHALLENGE_ENDPOINT)

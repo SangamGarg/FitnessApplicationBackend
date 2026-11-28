@@ -7,9 +7,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import com.fitnessapp.portal.logs.LogFileResponse;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.PORTAL_DEV_LOGS_ENDPOINT;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_DEV_LOGS_ENDPOINT;
 
 @Slf4j
 @RestController

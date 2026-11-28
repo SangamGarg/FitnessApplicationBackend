@@ -15,7 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.PORTAL_ADMIN_MOBILE_USERS_ENDPOINT;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_ADMIN_MOBILE_USERS_ENDPOINT;
 
 @RestController
 @RequestMapping(PORTAL_ADMIN_MOBILE_USERS_ENDPOINT)

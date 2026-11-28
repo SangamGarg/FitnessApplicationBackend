@@ -22,6 +22,7 @@ import com.fitnessapp.gamify.gamification.repository.UserStreakRepository;
 import com.fitnessapp.gamify.gamification.repository.UserXpAccountRepository;
 import com.fitnessapp.nutrition.model.entity.MealEntryEntity;
 import com.fitnessapp.nutrition.repository.MealEntryRepository;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
@@ -57,7 +58,7 @@ public class AppAnalyticsServiceImpl implements AppAnalyticsService {
 
     @Override
     public AnalyticsHomeResponseDto getAnalyticsHome() {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         UserDetailsEntity user = userDetailsRepo.findByUserId(userId);
         if (user == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User details not found");
@@ -173,7 +174,7 @@ public class AppAnalyticsServiceImpl implements AppAnalyticsService {
 
     @Override
     public CalculatorHomeResponseDto getCalculatorHome() {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         List<CalculatorCatalogEntity> allCalculators = calculatorCatalogRepository.findAll();
 
         // Group by category
@@ -418,7 +419,7 @@ public class AppAnalyticsServiceImpl implements AppAnalyticsService {
 
     @Override
     public Map<String, Object> getFitnessScore(ZoneId zone) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         LocalDate today = LocalDate.now(zone), start = today.minusDays(6);
         Instant from = start.atStartOfDay(zone).toInstant(), to = today.plusDays(1).atStartOfDay(zone).toInstant();
         List<ActivityRecordEntity> activities = activityRepository.findAllByUser_IdAndStatusAndIncludedInSummaryTrueAndStartedAtBetween(userId, ActivityStatus.COMPLETED, from, to);
@@ -454,7 +455,7 @@ public class AppAnalyticsServiceImpl implements AppAnalyticsService {
 
     private void recordUsage(String key) {
         try {
-            String userId = currentUserId();
+            String userId = AppCurrentUser.getUserId();
             UserCalculatorHistoryEntity usage = historyRepository.findByUserIdAndCalculatorKey(userId, key)
                     .orElse(UserCalculatorHistoryEntity.builder()
                             .userId(userId)
@@ -467,13 +468,4 @@ public class AppAnalyticsServiceImpl implements AppAnalyticsService {
         }
     }
 
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-            throw new RuntimeException("Authentication required");
-        }
-        return authentication.getName();
-    }
 }

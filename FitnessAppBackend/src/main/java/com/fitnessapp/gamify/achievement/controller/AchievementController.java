@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_ACHIEVEMENT_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_ACHIEVEMENT_ENDPOINT;
 
 @RestController
 @RequestMapping(APP_ACHIEVEMENT_ENDPOINT)

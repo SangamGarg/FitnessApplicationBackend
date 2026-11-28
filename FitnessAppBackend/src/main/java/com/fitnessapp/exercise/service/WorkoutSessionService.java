@@ -5,7 +5,9 @@ import com.fitnessapp.exercise.model.dto.request.WorkoutExerciseAddRequest;
 import com.fitnessapp.exercise.model.dto.request.WorkoutSetLogRequest;
 import com.fitnessapp.exercise.model.dto.request.WorkoutStartRequest;
 import com.fitnessapp.exercise.model.dto.response.WorkoutSessionResponse;
-import com.fitnessapp.exercise.model.entity.*;
+import com.fitnessapp.exercise.model.entity.UserWorkout;
+import com.fitnessapp.exercise.model.entity.WorkoutExerciseLog;
+import com.fitnessapp.exercise.model.entity.WorkoutSetLog;
 import com.fitnessapp.exercise.model.entity.exerciseEntity.Exercise;
 import com.fitnessapp.exercise.model.entity.workoutPlanEntity.WorkoutPlan;
 import com.fitnessapp.exercise.model.entity.workoutPlanEntity.WorkoutPlanDay;
@@ -14,12 +16,11 @@ import com.fitnessapp.exercise.model.enums.TrackingMethod;
 import com.fitnessapp.exercise.model.enums.WorkoutSessionMode;
 import com.fitnessapp.exercise.model.enums.WorkoutStatus;
 import com.fitnessapp.exercise.repo.*;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -43,7 +44,7 @@ public class WorkoutSessionService {
 
     @Transactional
     public WorkoutSessionResponse start(WorkoutStartRequest request) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         users.findByIdForUpdate(userId).orElseThrow(() ->
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
@@ -231,24 +232,21 @@ public class WorkoutSessionService {
 
     @Transactional(readOnly = true)
     public Page<WorkoutSessionResponse> history(Pageable pageable) {
-        return workouts.findAllByUserIdOrderByStartedAtDesc(currentUserId(), pageable).map(this::toResponse);
+        String userId = AppCurrentUser.getUserId();
+
+        return workouts.findAllByUserIdOrderByStartedAtDesc(userId, pageable).map(this::toResponse);
     }
 
     private UserWorkout ownedWorkout(Long id) {
-        return workouts.findByIdAndUserId(id, currentUserId())
+        String userId = AppCurrentUser.getUserId();
+
+        return workouts.findByIdAndUserId(id, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Workout session not found"));
     }
 
     private void requireActive(UserWorkout workout) {
         if (workout.getStatus() != WorkoutStatus.IN_PROGRESS)
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Workout must be active to modify it");
-    }
-
-    private String currentUserId() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || auth.getName() == null || "anonymousUser".equals(auth.getName()))
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        return auth.getName();
     }
 
     private String normalize(String value) {

@@ -10,7 +10,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.PORTAL_DEV_FEEDBACK_ENDPOINT;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_DEV_FEEDBACK_ENDPOINT;
 
 
 @RestController

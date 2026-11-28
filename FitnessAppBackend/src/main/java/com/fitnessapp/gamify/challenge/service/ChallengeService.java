@@ -9,6 +9,7 @@ import com.fitnessapp.gamify.challenge.model.enums.ChallengeStatus;
 import com.fitnessapp.gamify.challenge.repository.ChallengeRepository;
 import com.fitnessapp.gamify.challenge.repository.UserChallengeRepository;
 import com.fitnessapp.gamify.gamification.service.GamificationRewardService;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import com.fitnessapp.wallet.service.AppWalletService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +35,7 @@ public class ChallengeService {
 
     @Transactional(readOnly = true)
     public List<ChallengeResponseDto> available() {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         Instant now = Instant.now();
         return challengeRepository.findAllByActiveTrueAndStartsAtLessThanEqualAndEndsAtAfterOrderByEndsAtAsc(now, now).stream().map(c -> {
             var userChallengeEntity = userChallengeRepository.findByUserIdAndChallengeId(userId, c.getId()).orElse(null);
@@ -44,7 +45,7 @@ public class ChallengeService {
 
     @Transactional
     public ChallengeResponseDto join(Long id) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         var user = users.findByIdForUpdate(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
         var c = challengeRepository.findById(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Challenge not found"));
@@ -56,7 +57,7 @@ public class ChallengeService {
 
     @Transactional(readOnly = true)
     public List<ChallengeResponseDto> mine() {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         return userChallengeRepository.findAllByUserIdOrderByJoinedAtDesc(userId).stream().map(m -> dto(m.getChallenge(), m)).toList();
     }
 
@@ -85,13 +86,4 @@ public class ChallengeService {
         return new ChallengeResponseDto(c.getId(), c.getTitle(), c.getDescription(), c.getMetric(), c.getTargetValue(), m == null ? 0 : m.getProgressValue(), m == null ? ChallengeStatus.ACTIVE : (m.getStatus() == ChallengeStatus.ACTIVE && !Instant.now().isBefore(c.getEndsAt()) ? ChallengeStatus.EXPIRED : m.getStatus()), c.getStartsAt(), c.getEndsAt(), c.getRewardXp(), c.getRewardCoins(), m != null);
     }
 
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName();
-    }
 }

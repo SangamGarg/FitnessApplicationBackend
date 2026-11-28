@@ -45,13 +45,13 @@ public class AppBannerEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
-    private BannerActionType actionType;
+    private BannerActionType actionType; //Defines the kind of action
 
     @Column(length = 500)
-    private String actionValue;
+    private String actionValue; //Target or data used to execute the action	workout_screen
 
     @Column(length = 150)
-    private String actionLabel;
+    private String actionLabel; //Text displayed on the button
 
     @Column(nullable = false)
     private Integer displayOrder;
@@ -64,7 +64,7 @@ public class AppBannerEntity {
     private Instant endAt;
 
     @Column(nullable = false)
-    private boolean dismissible;
+    private boolean dismissible; //It means each banner can define whether the user is allowed to close or hide it.
 
     @Column(nullable = false)
     private boolean trackingEnabled;

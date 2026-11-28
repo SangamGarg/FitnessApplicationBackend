@@ -24,7 +24,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.UUID;
 
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_ACTIVITY_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_ACTIVITY_ENDPOINT;
 
 @RestController
 @RequestMapping(APP_ACTIVITY_ENDPOINT)

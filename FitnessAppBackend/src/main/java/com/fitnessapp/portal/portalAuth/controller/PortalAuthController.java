@@ -21,7 +21,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.PORTAL_AUTH_ENDPOINT;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_AUTH_ENDPOINT;
 
 @Slf4j
 @RestController
@@ -82,6 +82,7 @@ public class PortalAuthController {
 
     @GetMapping("/me")
     public ResponseEntity<Map<String, Object>> me(Authentication authentication) {
+
         if (authentication == null || !authentication.isAuthenticated()) {
             log.warn("Unauthenticated request to /me endpoint");
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();

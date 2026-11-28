@@ -7,6 +7,7 @@ import com.fitnessapp.appAuth.model.entity.UserDeviceEntity;
 import com.fitnessapp.appAuth.model.entity.UserEntity;
 import com.fitnessapp.appAuth.repo.UserDeviceRepo;
 import com.fitnessapp.appAuth.repo.UserRepo;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import com.fitnessapp.utils.appUtil.AppResponseStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,7 +39,7 @@ public class UserDeviceServiceImpl implements UserDeviceService {
     @Override
     @Transactional
     public UserDeviceResponseDto registerOrUpdateDevice(DeviceRegistrationRequestDto request) {
-        String authenticatedUserId = currentUserId();
+        String authenticatedUserId = AppCurrentUser.getUserId();
         log.info("Processing device registration: userId={}, deviceId={}, platform={}",
                 authenticatedUserId, request.getDeviceId(), request.getPlatform());
 
@@ -112,7 +113,7 @@ public class UserDeviceServiceImpl implements UserDeviceService {
     @Override
     @Transactional(readOnly = true)
     public List<UserDeviceResponseDto> getMyDevices() {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         log.debug("Fetching registered devices for userId={}", userId);
         List<UserDeviceEntity> devices = userDeviceRepo.findAllByUser_IdOrderByLastActiveAtDesc(userId);
         log.debug("Retrieved {} device(s) for userId={}", devices.size(), userId);
@@ -122,7 +123,7 @@ public class UserDeviceServiceImpl implements UserDeviceService {
     @Override
     @Transactional
     public UserDeviceResponseDto updateNotificationPreference(String deviceId, boolean enabled) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         log.info("Updating notification preference: userId={}, deviceId={}, enabled={}", userId, deviceId, enabled);
         UserDeviceEntity device = findOwnedDevice(deviceId);
         device.setNotificationEnabled(enabled);
@@ -135,7 +136,7 @@ public class UserDeviceServiceImpl implements UserDeviceService {
     @Override
     @Transactional
     public void unregisterDevice(String deviceId) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         log.info("Unregistering device: userId={}, deviceId={}", userId, deviceId);
         // Ownership is part of the delete predicate; another user's device cannot be removed.
         long deletedCount = userDeviceRepo.deleteByDeviceIdAndUser_Id(deviceId, userId);
@@ -147,22 +148,12 @@ public class UserDeviceServiceImpl implements UserDeviceService {
     }
 
     private UserDeviceEntity findOwnedDevice(String deviceId) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         return userDeviceRepo.findByDeviceIdAndUser_Id(deviceId, userId)
                 .orElseThrow(() -> {
                     log.warn("Device access rejected: Device not found or not owned by userId={}: deviceId={}", userId, deviceId);
                     return new ResponseStatusException(HttpStatus.NOT_FOUND, "Device not found");
                 });
-    }
-
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName();
     }
 
     private UserDeviceResponseDto toResponse(UserDeviceEntity device) {

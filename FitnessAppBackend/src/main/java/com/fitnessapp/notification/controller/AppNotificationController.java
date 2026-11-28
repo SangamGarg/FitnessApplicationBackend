@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_NOTIFICATIONS_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_NOTIFICATIONS_ENDPOINT;
 
 @RestController
 @RequestMapping(APP_NOTIFICATIONS_ENDPOINT)

@@ -11,13 +11,12 @@ import com.fitnessapp.nutrition.model.entity.RecipeEntity;
 import com.fitnessapp.nutrition.model.enums.DietaryPreference;
 import com.fitnessapp.nutrition.repository.FoodItemRepository;
 import com.fitnessapp.nutrition.repository.RecipeRepository;
+import com.fitnessapp.utils.portalUtil.PortalCurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -81,10 +80,10 @@ public class PortalNutritionServiceImpl implements PortalNutritionService {
     @Override
     @Transactional
     public FoodItemResponse createCustomFood(CreateCustomFoodRequest request, MultipartFile image) {
-        String userId = currentUserId();
+        String userEmail = PortalCurrentUser.getUserEmail();
 
         FoodItemEntity food = new FoodItemEntity();
-        food.setOwner(userId);
+        food.setOwner(userEmail);
         food.setName(request.name().trim());
         food.setBrand(clean(request.brand()));
         food.setImageUrl(uploadImage(image, "nutrition_foods"));
@@ -153,8 +152,8 @@ public class PortalNutritionServiceImpl implements PortalNutritionService {
         if (image != null && !image.isEmpty()) {
             recipe.setImageUrl(uploadImage(image, "nutrition_recipes"));
         }
-        String userId = currentUserId();
-        recipe.setOwner(userId);
+        String email = PortalCurrentUser.getUserEmail();
+        recipe.setOwner(email);
         recipe.setAiGenerated(false);
         return toRecipe(recipeRepo.save(recipe));
     }
@@ -263,16 +262,6 @@ public class PortalNutritionServiceImpl implements PortalNutritionService {
             }
         });
         return imageUrl;
-    }
-
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName();
     }
 
 }

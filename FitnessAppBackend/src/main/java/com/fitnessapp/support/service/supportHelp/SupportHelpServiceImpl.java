@@ -16,6 +16,7 @@ import com.fitnessapp.support.portalSupportApp.repo.AppInfoTermsAndConditionRepo
 import com.fitnessapp.support.repo.SupportFaqCategoryRepository;
 import com.fitnessapp.support.repo.SupportFaqRepository;
 import com.fitnessapp.support.repo.SupportTicketRepository;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -57,7 +58,7 @@ public class SupportHelpServiceImpl implements SupportHelpService {
     @Override
     public SupportHomeResponseDto getHome() {
 
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         log.debug("Loading support home payload for userId={}", userId);
 
@@ -189,7 +190,7 @@ public class SupportHelpServiceImpl implements SupportHelpService {
     @Override
     public SupportTicketSummaryDto getTicketSummary() {
 
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         return buildTicketSummary(userId);
     }
@@ -290,30 +291,6 @@ public class SupportHelpServiceImpl implements SupportHelpService {
                 .popular(faq.isPopular())
                 .updatedAt(faq.getUpdatedAt())
                 .build();
-    }
-
-    private String currentUserId() {
-
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || authentication.getName() == null
-                || authentication.getName().isBlank()
-                || "anonymousUser".equals(authentication.getName())) {
-
-            log.warn(
-                    "Support request rejected: authenticated user not found"
-            );
-
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Authentication required"
-            );
-        }
-
-        return authentication.getName();
     }
 
     private void validatePagination(int page, int size) {

@@ -18,6 +18,7 @@ import com.fitnessapp.gamify.achievement.service.AchievementService;
 import com.fitnessapp.gamify.challenge.model.enums.ChallengeMetric;
 import com.fitnessapp.gamify.challenge.service.ChallengeService;
 import com.fitnessapp.gamify.gamification.service.GamificationRewardService;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -67,7 +68,7 @@ public class ActivityServiceImpl implements ActivityInterface {
     public ActivityRecordResponseDto startActivity(
             StartActivityRequestDto request
     ) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         UserEntity user = lockUser(userId);
         String sourceRecordId = request.clientActivityId().toString();
@@ -101,7 +102,7 @@ public class ActivityServiceImpl implements ActivityInterface {
             UUID activityId,
             CompleteActivityRequestDto request
     ) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         lockUser(userId);
 
@@ -155,7 +156,7 @@ public class ActivityServiceImpl implements ActivityInterface {
     public HealthActivitySyncResponseDto syncHealthActivities(
             HealthActivitySyncRequestDto request
     ) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         UserEntity user = lockUser(userId);
 
         if (request.source() != ActivitySource.HEALTH_CONNECT
@@ -240,7 +241,7 @@ public class ActivityServiceImpl implements ActivityInterface {
     public ActivitySummaryResponseDto getDailySummary(LocalDate date,
                                                       ZoneId zoneId
     ) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         if (!userRepo.existsById(userId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User account not found");
         }
@@ -289,7 +290,7 @@ public class ActivityServiceImpl implements ActivityInterface {
     @Override
     @Transactional(readOnly = true)
     public Page<ActivityRecordResponseDto> getHistory(Pageable pageable) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         if (!userRepo.existsById(userId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User account not found");
@@ -308,7 +309,7 @@ public class ActivityServiceImpl implements ActivityInterface {
      * must not contribute to summary totals.
      */
     private boolean applyDuplicatePolicy(ActivityRecordEntity incoming) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         Instant from = incoming.getStartedAt().minus(DUPLICATE_START_TOLERANCE);
         Instant to = incoming.getStartedAt().plus(DUPLICATE_START_TOLERANCE);
@@ -446,17 +447,6 @@ public class ActivityServiceImpl implements ActivityInterface {
                         "User account not found"
                 ));
     }
-
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName();
-    }
-
     private BigDecimal normalize(BigDecimal value) {
         return value == null ? null : value.max(BigDecimal.ZERO);
     }

@@ -16,14 +16,12 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.PORTAL_DEV_SUPPORT_ENDPOINT;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_DEV_SUPPORT_ENDPOINT;
 
 @Slf4j
 @RestController
@@ -71,8 +69,8 @@ public class PortalSupportTicketController {
             @PathVariable String ticketNumber,
             @Valid @RequestBody SupportAdminMessageRequestDTO request
     ) {
+
         SupportTicketMessageResponseDTO message = supportTicketService.addAdminMessage(
-                getCurrentUserPortal(),
                 ticketNumber,
                 request.message(),
                 request.internalNote()
@@ -80,21 +78,4 @@ public class PortalSupportTicketController {
         return ResponseEntity.status(HttpStatus.CREATED).body(message);
     }
 
-    public String getCurrentUserPortal() {
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || authentication.getName() == null
-                || authentication.getName().isBlank()
-                || "anonymousUser".equals(authentication.getName())) {
-
-            throw new IllegalStateException(
-                    "No authenticated user found"
-            );
-        }
-
-        return authentication.getName();
-    }
 }

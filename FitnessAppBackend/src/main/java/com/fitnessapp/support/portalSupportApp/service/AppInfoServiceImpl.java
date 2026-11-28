@@ -5,8 +5,8 @@ import com.fitnessapp.support.models.dtos.SupportFaqCategoryDto;
 import com.fitnessapp.support.models.entity.SupportFaqCategoryEntity;
 import com.fitnessapp.support.models.entity.SupportFaqEntity;
 import com.fitnessapp.support.portalSupportApp.models.dto.request.*;
-import com.fitnessapp.support.portalSupportApp.models.dto.response.PortalFaqResponseDto;
 import com.fitnessapp.support.portalSupportApp.models.dto.response.PortalAppInfoResponseDto;
+import com.fitnessapp.support.portalSupportApp.models.dto.response.PortalFaqResponseDto;
 import com.fitnessapp.support.portalSupportApp.models.entity.AppInfoAboutUs;
 import com.fitnessapp.support.portalSupportApp.models.entity.AppInfoPrivacyPolicy;
 import com.fitnessapp.support.portalSupportApp.models.entity.AppInfoTermsAndCondition;
@@ -15,13 +15,12 @@ import com.fitnessapp.support.portalSupportApp.repo.AppInfoPrivacyPolicyReposito
 import com.fitnessapp.support.portalSupportApp.repo.AppInfoTermsAndConditionRepository;
 import com.fitnessapp.support.repo.SupportFaqCategoryRepository;
 import com.fitnessapp.support.repo.SupportFaqRepository;
+import com.fitnessapp.utils.portalUtil.PortalCurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -108,6 +107,7 @@ public class AppInfoServiceImpl implements AppInfoService {
     public Map<String, String> uploadAboutUs(AppInfoAboutUsRequestDto dto) {
 
         log.info("Uploading About Us content");
+        String userEmail = PortalCurrentUser.getUserEmail();
 
         saveContent(
                 aboutUsRepository,
@@ -116,7 +116,7 @@ public class AppInfoServiceImpl implements AppInfoService {
                         .build(),
                 entity -> {
                     entity.setContent(validateContent(dto.getContent()));
-                    entity.setUpdatedBy(getCurrentAdmin());
+                    entity.setUpdatedBy(userEmail);
                 }
         );
 
@@ -139,6 +139,7 @@ public class AppInfoServiceImpl implements AppInfoService {
             AppInfoPrivacyPolicyRequestDto dto) {
 
         log.info("Uploading Privacy Policy content");
+        String userEmail = PortalCurrentUser.getUserEmail();
 
         saveContent(
                 privacyPolicyRepository,
@@ -147,7 +148,7 @@ public class AppInfoServiceImpl implements AppInfoService {
                         .build(),
                 entity -> {
                     entity.setContent(validateContent(dto.getContent()));
-                    entity.setUpdatedBy(getCurrentAdmin());
+                    entity.setUpdatedBy(userEmail);
                 }
         );
 
@@ -174,6 +175,7 @@ public class AppInfoServiceImpl implements AppInfoService {
             AppInfoTermsAndConditionRequestDto dto) {
 
         log.info("Uploading Terms and Conditions content");
+        String userEmail = PortalCurrentUser.getUserEmail();
 
         saveContent(
                 termsAndConditionRepository,
@@ -182,7 +184,7 @@ public class AppInfoServiceImpl implements AppInfoService {
                         .build(),
                 entity -> {
                     entity.setContent(validateContent(dto.getContent()));
-                    entity.setUpdatedBy(getCurrentAdmin());
+                    entity.setUpdatedBy(userEmail);
                 }
         );
 
@@ -277,7 +279,9 @@ public class AppInfoServiceImpl implements AppInfoService {
 
             SupportFaqEntity faq = getSupportFaqEntity(dto, category);
             // If SupportFaqEntity extends your BaseContentEntity:
-            faq.setUpdatedBy(getCurrentAdmin());
+            String userEmail = PortalCurrentUser.getUserEmail();
+
+            faq.setUpdatedBy(userEmail);
             faqEntities.add(faq);
         }
         supportFaqRepository.saveAll(faqEntities);
@@ -403,8 +407,9 @@ public class AppInfoServiceImpl implements AppInfoService {
                     "At least one field must be provided for update"
             );
         }
+        String userEmail = PortalCurrentUser.getUserEmail();
 
-        faq.setUpdatedBy(getCurrentAdmin());
+        faq.setUpdatedBy(userEmail);
 
         supportFaqRepository.save(faq);
 
@@ -446,28 +451,5 @@ public class AppInfoServiceImpl implements AppInfoService {
         }
 
         return content.trim();
-    }
-
-    // ---------------------------------------------------------
-    // CURRENT AUTHENTICATED ADMIN
-    // ---------------------------------------------------------
-
-    private String getCurrentAdmin() {
-
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || authentication.getName() == null
-                || "anonymousUser".equals(authentication.getName())) {
-
-            throw new ResponseStatusException(
-                    HttpStatus.UNAUTHORIZED,
-                    "Authentication required"
-            );
-        }
-
-        return authentication.getName();
     }
 }

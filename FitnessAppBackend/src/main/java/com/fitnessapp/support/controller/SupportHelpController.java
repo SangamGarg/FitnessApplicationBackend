@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_SUPPORT_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_SUPPORT_ENDPOINT;
 
 @Slf4j
 @RestController

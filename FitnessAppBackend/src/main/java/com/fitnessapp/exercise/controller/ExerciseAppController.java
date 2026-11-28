@@ -16,7 +16,7 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_EXERCISE_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_EXERCISE_ENDPOINT;
 
 @RestController
 @RequestMapping(APP_EXERCISE_ENDPOINT)

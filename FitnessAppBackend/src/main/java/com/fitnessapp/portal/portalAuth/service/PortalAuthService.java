@@ -1,7 +1,7 @@
 package com.fitnessapp.portal.portalAuth.service;
 
 import com.fitnessapp.portal.portalAuth.tokenJwt.PortalTokenService;
-import com.fitnessapp.utils.portalUtil.PortalUtil;
+import com.fitnessapp.utils.portalUtil.PortalEndpoint;
 import com.fitnessapp.portal.portalAuth.tokenJwt.PortalLoginRateLimiter;
 import com.fitnessapp.portal.portalAuth.model.entity.PortalRefreshTokenEntity;
 import com.fitnessapp.portal.portalAuth.repository.PortalRefreshTokenRepository;
@@ -37,7 +37,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class PortalAuthService {
 
-    public static final long ACCESS_TOKEN_TTL_SECONDS = PortalUtil.EXPIRATION_SECONDS;
+    public static final long ACCESS_TOKEN_TTL_SECONDS = PortalEndpoint.EXPIRATION_SECONDS;
     public static final long REFRESH_TOKEN_TTL_SECONDS = 14L * 24 * 60 * 60; // 14 days in seconds
 
     private static final int MIN_PASSWORD_LENGTH = 12;
@@ -223,7 +223,7 @@ public class PortalAuthService {
         Map<String, Object> result = new LinkedHashMap<>();
 
         result.put("accessToken", tokens.create(account));
-        result.put("tokenType", PortalUtil.BEARER_PREFIX.trim());
+        result.put("tokenType", PortalEndpoint.BEARER_PREFIX.trim());
         result.put("expiresIn", ACCESS_TOKEN_TTL_SECONDS);
         result.put("role", role.name());
         result.put("roleId", role.getId());

@@ -15,6 +15,10 @@ import com.fitnessapp.gamify.gamification.model.enums.DurationUnit;
 import com.fitnessapp.gamify.gamification.model.enums.GameSessionStatus;
 import com.fitnessapp.gamify.gamification.model.enums.GameType;
 import com.fitnessapp.gamify.gamification.repository.*;
+import com.fitnessapp.screenContent.model.AppScreenContentClientResponseDto;
+import com.fitnessapp.screenContent.service.AppScreenContentService;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
+import com.fitnessapp.utils.appUtil.AppScreenContentKey;
 import com.fitnessapp.wallet.service.AppWalletService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -50,12 +54,13 @@ public class GamificationServiceImpl implements GamificationService {
     private final ChallengeService challenges;
     private final AchievementService achievements;
     private final FileStorageService fileStorageService;
+    private final AppScreenContentService appScreenContentService;
 
 
     @Transactional(readOnly = true)
     @Override
     public GamificationHomeSummaryResponseDto getGamificationHomeSummary() {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         userRepo.findById(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User account not found"));
         long xp = xpRepo.findByUserId(userId).map(UserXpAccountEntity::getTotalXp).orElse(0L);
@@ -64,10 +69,12 @@ public class GamificationServiceImpl implements GamificationService {
         long coins = appWalletService.getBalance().balanceCoins();
         List<GameCatalogueResponseDto> games = getActiveGames();
         UserStreakEntity streak = streakRepo.findByUserId(userId).orElse(null);
+        AppScreenContentClientResponseDto screenContent = appScreenContentService.getScreenContent(AppScreenContentKey.GAME_HOME.name());
+
         return new GamificationHomeSummaryResponseDto(
-                "AI Fitness Games",
-                "Play & Challenge",
-                "Move, play, and challenge yourself with our AI-powered fitness games and earn rewards",
+                screenContent.title() != null && !screenContent.title().isEmpty() ? screenContent.title() : "AI Fitness Games",
+                screenContent.subTitle() != null && !screenContent.subTitle().isEmpty() ? screenContent.subTitle() : "Play & Challenge",
+                screenContent.description() != null && !screenContent.description().isEmpty() ? screenContent.description() : "Move, play, and challenge yourself with our AI-powered fitness games and earn rewards",
                 games.size(), games, xp, level, coins,
                 streak == null ? 0 : streak.getCurrentStreak(), streak == null ? 0 : streak.getLongestStreak(),
                 streak == null ? null : streak.getLastActiveDate(), Math.max(0, next - xp));
@@ -76,7 +83,7 @@ public class GamificationServiceImpl implements GamificationService {
     @Transactional(readOnly = true)
     @Override
     public Page<RewardHistoryResponseDto> getHistory(Pageable pageable) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         if (!userRepo.existsById(userId))
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "User account not found");
@@ -87,7 +94,7 @@ public class GamificationServiceImpl implements GamificationService {
     @Transactional
     @Override
     public GameSessionResponseDto start(GameStartRequestDto request) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         var user = userRepo.findByIdForUpdate(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
@@ -108,7 +115,7 @@ public class GamificationServiceImpl implements GamificationService {
     @Transactional
     @Override
     public GameSessionResponseDto complete(UUID sessionId, GameCompleteRequestDto request) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         userRepo.findByIdForUpdate(userId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
 
@@ -161,7 +168,7 @@ public class GamificationServiceImpl implements GamificationService {
     @Transactional(readOnly = true)
     @Override
     public Page<GameSessionResponseDto> gameHistory(Pageable p) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         return sessions.findAllByUserIdOrderByStartedAtDesc(userId, p).map(GameSessionResponseDto::from);
     }
@@ -177,7 +184,7 @@ public class GamificationServiceImpl implements GamificationService {
     @Transactional(readOnly = true)
     @Override
     public GameDetailResponseDto gameDetails(GameType type) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         GameDetailEntity d = gameDetailRepo.findByCatalogueGameTypeAndCatalogueActiveTrue(type)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Game not found"));
         return GameDetailResponseDto.from(d, sessions.statsForUser(userId, type));
@@ -358,16 +365,5 @@ public class GamificationServiceImpl implements GamificationService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Game not found"));
         game.deactivate();
         catalogueRepo.save(game);
-    }
-
-
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName();
     }
 }

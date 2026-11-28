@@ -20,6 +20,10 @@ import com.fitnessapp.exercise.model.enums.MediaType;
 import com.fitnessapp.exercise.model.enums.WorkoutStatus;
 import com.fitnessapp.exercise.repo.*;
 import com.fitnessapp.portal.audit.service.PortalAuditService;
+import com.fitnessapp.screenContent.model.AppScreenContentClientResponseDto;
+import com.fitnessapp.screenContent.service.AppScreenContentService;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
+import com.fitnessapp.utils.appUtil.AppScreenContentKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
@@ -29,8 +33,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -64,6 +66,7 @@ public class ExerciseServiceImpl implements ExerciseService {
     private final FileStorageService fileStorageService;
     private final ObjectMapper objectMapper;
     private final PortalAuditService audit;
+    private final AppScreenContentService appScreenContentService;
 
     private static final int HOME_FEATURED_PLAN_LIMIT = 5;
     private static final int MAX_EXERCISE_MEDIA_FILES = 10;
@@ -213,7 +216,7 @@ public class ExerciseServiceImpl implements ExerciseService {
         ExerciseHomeResponseDto.Stats stats = null;
         List<ExerciseHomeResponseDto.RecentWorkout> recentWorkouts = List.of();
 
-        String userId = currentUserIdOrNull();
+        String userId = AppCurrentUser.getUserId();
         log.debug("Exercise home personalization requested; authenticated={}", userId != null);
         if (userId != null) {
             activeWorkout = workouts
@@ -239,16 +242,19 @@ public class ExerciseServiceImpl implements ExerciseService {
                     .map(this::toRecentWorkout)
                     .toList();
         }
-
-        String description = totalExercises == 0
-                ? "Exercises are coming soon"
-                : totalExercises + " exercises across " + muscleGroups.size() + " muscle groups";
+        AppScreenContentClientResponseDto screenContent = appScreenContentService.getScreenContent(AppScreenContentKey.EXERCISE_HOME.name());
+//
+//        String description = totalExercises == 0
+//                ? screenContent.description() != null && !screenContent.description().isEmpty() ? screenContent.description() : "Exercises are coming soon"
+//                : totalExercises + " exercises across " + muscleGroups.size() + " muscle groups";
 
         log.info("Exercise home response assembled: exercises={}, muscleGroups={}, featuredPlans={}, personalized={}", totalExercises, muscleGroups.size(), featuredPlans.size(), userId != null);
+
+
         return ResponseEntity.ok(new ExerciseHomeResponseDto(
-                "Exercises",
-                "Find exercises, follow plans and track your workouts",
-                description,
+                screenContent.title() != null && !screenContent.title().isEmpty() ? screenContent.title() : "AI WORKOUT CATALOG",
+                screenContent.subTitle() != null && !screenContent.subTitle().isEmpty() ? screenContent.subTitle() : "Find exercises, follow plans and track your workouts",
+                screenContent.description() != null && !screenContent.description().isEmpty() ? screenContent.description() : "Discover exercises, master form, and train with AI camera pose tracking",
                 activeWorkout,
                 stats,
                 recentWorkouts,
@@ -1095,13 +1101,6 @@ public class ExerciseServiceImpl implements ExerciseService {
         return normalized;
     }
 
-    private String currentUserIdOrNull() {
-        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || auth.getName() == null || "anonymousUser".equals(auth.getName())) {
-            return null;
-        }
-        return auth.getName();
-    }
 
     private ExerciseHomeResponseDto.RecentWorkout toRecentWorkout(UserWorkout w) {
         return new ExerciseHomeResponseDto.RecentWorkout(

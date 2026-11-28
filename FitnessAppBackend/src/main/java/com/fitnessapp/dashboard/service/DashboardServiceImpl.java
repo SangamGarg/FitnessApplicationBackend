@@ -1,19 +1,19 @@
 package com.fitnessapp.dashboard.service;
 
-import com.fitnessapp.dashboard.repo.AppBannerRepository;
-import com.fitnessapp.exercise.service.ExerciseService;
-import com.fitnessapp.gamify.activity.models.dtos.responseDto.ActivitySummaryResponseDto;
-import com.fitnessapp.gamify.activity.service.ActivityInterface;
 import com.fitnessapp.appAuth.model.entity.UserDetailsEntity;
 import com.fitnessapp.appAuth.model.entity.UserEntity;
 import com.fitnessapp.appAuth.repo.UserDetailsRepo;
 import com.fitnessapp.appAuth.repo.UserRepo;
 import com.fitnessapp.dashboard.dto.response.DashboardResponseDto;
+import com.fitnessapp.dashboard.repo.AppBannerRepository;
 import com.fitnessapp.exercise.model.dto.response.WorkoutAnalyticsOverviewResponse;
-import com.fitnessapp.exercise.service.WorkoutAnalyticsService;
 import com.fitnessapp.exercise.model.dto.response.WorkoutPlanResponseDto;
+import com.fitnessapp.exercise.service.ExerciseService;
+import com.fitnessapp.exercise.service.WorkoutAnalyticsService;
 import com.fitnessapp.gamify.achievement.model.AchievementResponseDto;
 import com.fitnessapp.gamify.achievement.service.AchievementService;
+import com.fitnessapp.gamify.activity.models.dtos.responseDto.ActivitySummaryResponseDto;
+import com.fitnessapp.gamify.activity.service.ActivityInterface;
 import com.fitnessapp.gamify.challenge.model.dto.ChallengeResponseDto;
 import com.fitnessapp.gamify.challenge.model.enums.ChallengeStatus;
 import com.fitnessapp.gamify.challenge.service.ChallengeService;
@@ -22,14 +22,13 @@ import com.fitnessapp.gamify.gamification.service.GamificationService;
 import com.fitnessapp.notification.service.UserNotificationService;
 import com.fitnessapp.nutrition.model.dto.response.DailyNutritionHomeSummaryResponse;
 import com.fitnessapp.nutrition.service.NutritionService;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -65,7 +64,7 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     @Transactional(readOnly = true)
     public DashboardResponseDto getDashboard(String timeZone) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         if (!StringUtils.hasText(userId)) {
             throw new ResponseStatusException(
                     HttpStatus.UNAUTHORIZED,
@@ -119,7 +118,7 @@ public class DashboardServiceImpl implements DashboardService {
                 .limit(3)
                 .toList();
 
-        DashboardResponseDto responseDto = new DashboardResponseDto(getActiveBanners(),
+        return new DashboardResponseDto(getActiveBanners(),
                 toUserSummary(user, details),
                 activity,
                 nutrition,
@@ -144,17 +143,15 @@ public class DashboardServiceImpl implements DashboardService {
                 new DashboardResponseDto.ChallengeSummary(activeChallenges.size(), activeChallenges),
                 Instant.now()
         );
-
-        return responseDto;
     }
 
-    private List<DashboardResponseDto.AppBannerResponseDto> getActiveBanners() {
+    private List<DashboardResponseDto.AppBannerResponse> getActiveBanners() {
 
         Instant now = Instant.now();
 
         return appBannerRepository.findCurrentlyActive(now)
                 .stream()
-                .map(banner -> new DashboardResponseDto.AppBannerResponseDto(
+                .map(banner -> new DashboardResponseDto.AppBannerResponse(
                         banner.getId(),
                         banner.getBannerKey(),
                         banner.getTitle(),
@@ -164,9 +161,7 @@ public class DashboardServiceImpl implements DashboardService {
                         banner.getMobileImageUrl(),
                         banner.getActionLabel(),
                         banner.getActionType(),
-                        banner.getActionValue(),
-                        banner.getDisplayOrder(),
-                        banner.isDismissible()
+                        banner.getActionValue()
                 ))
                 .toList();
     }
@@ -243,13 +238,4 @@ public class DashboardServiceImpl implements DashboardService {
         );
     }
 
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName();
-    }
 }

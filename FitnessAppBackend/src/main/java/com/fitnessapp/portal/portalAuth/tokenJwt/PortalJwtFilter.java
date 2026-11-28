@@ -26,7 +26,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Objects;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.*;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.*;
 
 @Slf4j
 @Component

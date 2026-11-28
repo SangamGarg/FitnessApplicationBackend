@@ -8,13 +8,15 @@ import com.fitnessapp.nutrition.model.dto.response.*;
 import com.fitnessapp.nutrition.model.entity.*;
 import com.fitnessapp.nutrition.model.enums.*;
 import com.fitnessapp.nutrition.repository.*;
+import com.fitnessapp.screenContent.model.AppScreenContentClientResponseDto;
+import com.fitnessapp.screenContent.service.AppScreenContentService;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
+import com.fitnessapp.utils.appUtil.AppScreenContentKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -39,6 +41,7 @@ public class NutritionServiceImpl implements NutritionService {
     private final UserRepo userRepo;
     private final UserDietPreferenceRepository preferenceRepo;
     private final RecipeRepository recipeRepo;
+    private final AppScreenContentService appScreenContentService;
 
 
     @Override
@@ -55,7 +58,7 @@ public class NutritionServiceImpl implements NutritionService {
     @Override
     @Transactional
     public MealSyncResponse sync(MealSyncRequest request) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         List<MealEntryResponse> result = new ArrayList<>();
         int created = 0, existing = 0;
@@ -76,7 +79,7 @@ public class NutritionServiceImpl implements NutritionService {
     @Override
     @Transactional
     public MealEntryResponse logMeal(LogMealRequest request) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         UserEntity user = findUser(userId);
         if (request.clientMealId() != null) {
@@ -119,7 +122,7 @@ public class NutritionServiceImpl implements NutritionService {
                                              BigDecimal calories, BigDecimal protein, BigDecimal carbohydrates, BigDecimal fat,
                                              BigDecimal fiber, BigDecimal sugar, com.fitnessapp.nutrition.model.enums.MealType mealType,
                                              LocalDate date, String notes, String photoUrl) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         UserEntity user = findUser(userId);
         MealEntryEntity meal = new MealEntryEntity();
@@ -146,7 +149,7 @@ public class NutritionServiceImpl implements NutritionService {
     @Override
     @Transactional
     public void deleteMeal(UUID mealId) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         MealEntryEntity meal = mealRepository.findByIdAndUser_Id(mealId, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Meal entry not found"));
@@ -156,7 +159,7 @@ public class NutritionServiceImpl implements NutritionService {
     @Override
     @Transactional
     public MealEntryResponse updateMeal(UUID mealId, UpdateMealRequest request) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         MealEntryEntity meal = mealRepository.findByIdAndUser_Id(mealId, userId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Meal entry not found"));
@@ -184,7 +187,7 @@ public class NutritionServiceImpl implements NutritionService {
     @Override
     @Transactional(readOnly = true)
     public Page<MealEntryResponse> getMealHistory(int page, int size) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
 
         return mealRepository.findAllByUser_IdOrderByMealDateDescCreatedAtDesc(
@@ -195,7 +198,7 @@ public class NutritionServiceImpl implements NutritionService {
     @Override
     @Transactional(readOnly = true)
     public DailyNutritionHomeSummaryResponse getNutritionHomeSummary(LocalDate date) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
 
         LocalDate requestedDate = date == null ? LocalDate.now() : date;
@@ -227,10 +230,13 @@ public class NutritionServiceImpl implements NutritionService {
         BigDecimal progress = target == null || target.dailyCalories().signum() == 0
                 ? null : calories.multiply(BigDecimal.valueOf(100))
                 .divide(target.dailyCalories(), 2, RoundingMode.HALF_UP);
+        AppScreenContentClientResponseDto screenContent = appScreenContentService.getScreenContent(AppScreenContentKey.NUTRITION_HOME.name());
 
-        return new DailyNutritionHomeSummaryResponse("Diet and AI Chef",
-                "Track your diet",
-                "Smart macros, recipes and fridge scanner",
+
+        return new DailyNutritionHomeSummaryResponse(
+                screenContent.title() != null && !screenContent.title().isEmpty() ? screenContent.title() : "Diet and AI Chef",
+                screenContent.subTitle() != null && !screenContent.subTitle().isEmpty() ? screenContent.subTitle() : "Track your diet",
+                screenContent.description() != null && !screenContent.description().isEmpty() ? screenContent.description() : "Smart macros, recipes and fridge scanner",
                 requestedDate, target, consumed, remaining, progress,
                 entries.stream().map(this::toMealResponse).toList());
     }
@@ -238,7 +244,7 @@ public class NutritionServiceImpl implements NutritionService {
     @Override
     @Transactional(readOnly = true)
     public NutritionGoalResponse getGoals() {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         return goalRepository.findByUser_Id(userId)
                 .map(this::toGoalResponse).orElse(null);
     }
@@ -246,7 +252,7 @@ public class NutritionServiceImpl implements NutritionService {
     @Override
     @Transactional
     public NutritionGoalResponse updateGoals(UpdateNutritionGoalRequest request) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         UserEntity user = findUser(userId);
         NutritionGoalEntity goal = goalRepository.findByUser_Id(userId)
@@ -265,7 +271,7 @@ public class NutritionServiceImpl implements NutritionService {
     @Override
     @Transactional(readOnly = true)
     public DietPreferencesResponse getPreferences() {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         return preferenceRepo.findByUser_Id(userId).map(this::toPreference).orElse(
                 new DietPreferencesResponse(DietaryPreference.ALL, DietFitnessGoal.MAINTENANCE, null, null));
     }
@@ -273,7 +279,7 @@ public class NutritionServiceImpl implements NutritionService {
     @Override
     @Transactional
     public DietPreferencesResponse updatePreferences(UpdateDietPreferencesRequest req) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         UserEntity user = userRepo.findById(userId).orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User account not found"));
@@ -300,7 +306,7 @@ public class NutritionServiceImpl implements NutritionService {
     @Override
     @Transactional(readOnly = true)
     public RecipeResponse getRecipe(UUID id) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         return recipeRepo.findByIdAndActiveTrue(id).map(this::toRecipe)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Recipe not found"));
@@ -341,7 +347,7 @@ public class NutritionServiceImpl implements NutritionService {
     @Override
     @Transactional
     public List<RecipeResponse> generateRecipes(AiRecipeRequest request) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         List<String> ingredients = request.ingredients().stream().map(String::trim)
                 .filter(StringUtils::hasText).distinct().limit(20).toList();
@@ -409,7 +415,7 @@ public class NutritionServiceImpl implements NutritionService {
     }
 
     private RecipeEntity parseRecipe(JsonNode node, Integer maxPrep) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
 
         try {
             RecipeEntity e = new RecipeEntity();
@@ -498,16 +504,6 @@ public class NutritionServiceImpl implements NutritionService {
 
     private String clean(String s) {
         return StringUtils.hasText(s) ? s.trim() : null;
-    }
-
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName();
     }
 
     private UserEntity findUser(String userId) {

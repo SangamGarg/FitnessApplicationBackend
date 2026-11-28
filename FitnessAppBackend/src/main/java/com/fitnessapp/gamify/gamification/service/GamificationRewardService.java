@@ -110,13 +110,4 @@ public class GamificationRewardService {
         rewardLedgerRepo.saveAndFlush(new RewardLedgerEntity(user, eventKey, sourceType, sourceId, xp, coins, day));
     }
 
-//    private String currentUserId() {
-//        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-//        if (authentication == null || !authentication.isAuthenticated()
-//                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-//            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-//            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-//        }
-//        return authentication.getName();
-//    }
 }

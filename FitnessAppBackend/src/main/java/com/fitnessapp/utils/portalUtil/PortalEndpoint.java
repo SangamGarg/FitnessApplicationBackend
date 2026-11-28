@@ -5,9 +5,9 @@ import java.util.Set;
 /**
  * Defines global routing constants and base endpoints for the portal API.
  */
-public final class PortalUtil {
+public final class PortalEndpoint {
 
-    private PortalUtil() {
+    private PortalEndpoint() {
     }
 
     public static final String PORTAL_BASE_ENDPOINT = "/api/v1/portal";
@@ -36,6 +36,7 @@ public final class PortalUtil {
     public static final String PORTAL_DEV_LOGS_ENDPOINT = PORTAL_DEV_BASE_ENDPOINT + "/logs";
     public static final String PORTAL_DEV_ANALYTICS_ENDPOINT = PORTAL_DEV_BASE_ENDPOINT + "/analytics";
     public static final String PORTAL_DEV_DASHBOARD_ENDPOINT = PORTAL_DEV_BASE_ENDPOINT + "/dashboard";
+    public static final String PORTAL_DEV_SCREEN_CONTENT_ENDPOINT = PORTAL_DEV_BASE_ENDPOINT + "/screen-content";
 
 
     public static final String BEARER_PREFIX = "Bearer ";

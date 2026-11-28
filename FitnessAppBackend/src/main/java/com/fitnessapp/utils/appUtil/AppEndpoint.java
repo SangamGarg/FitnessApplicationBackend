@@ -1,7 +1,7 @@
 package com.fitnessapp.utils.appUtil;
 
-public final class AppUtilEndpoint {
-    private AppUtilEndpoint() {
+public final class AppEndpoint {
+    private AppEndpoint() {
     }
 
     public static final String APP_NAME = "Muscle Play";

@@ -17,7 +17,7 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.Objects;
 
-import static com.fitnessapp.utils.portalUtil.PortalUtil.*;
+import static com.fitnessapp.utils.portalUtil.PortalEndpoint.*;
 
 @Slf4j
 @Service

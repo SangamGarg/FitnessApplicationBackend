@@ -5,6 +5,7 @@ public enum AssetCategory {
     APP_BRANDING,          // App logo, splash icon, watermarks
     SYSTEM_MAINTENANCE,    // App force update, under maintenance, blocked screens
     ONBOARDING,            // Tutorial screens, walk-through slides
+    DASHBOARD,            // Dashboard
     AUTH_AND_SECURITY,     // Login, registration, OTP, face verification badges
     ERROR_STATE,           // 404, 500, no internet, timeout, access denied
     EMPTY_STATE,           // No workouts, no recipes, empty notifications, no chat history
@@ -23,5 +24,5 @@ public enum AssetCategory {
     COMMUNICATION_CHAT,    // Chatbot avatar, CometChat placeholders, agent icons
     ABOUT_US,              // Company vision, team photos, certifications
     FEEDBACK_AND_SUPPORT,  // Feedback success/failure, helpdesk illustrations
-    COMMON_BADGES          // Verified tick, premium/pro badge, placeholder avatars
+    COMMON_BADGES          // Verified tick, premium- / pro-badge, placeholder avatars
 }

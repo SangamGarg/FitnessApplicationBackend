@@ -84,7 +84,7 @@ public class RecipeEntity {
     @Column(name = "instruction", nullable = false, length = 1000)
     private List<String> instructions = new ArrayList<>();
 
-    @Column(name = "owner_user_id")
+    @Column(name = "owner")
     private String owner;
 
     @Column(name = "is_ai_generated", nullable = false)

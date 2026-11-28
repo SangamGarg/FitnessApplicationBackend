@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
-import static com.fitnessapp.utils.appUtil.AppUtilEndpoint.APP_ASSET_ENDPOINT;
+import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_ASSET_ENDPOINT;
 
 @Slf4j
 @RestController

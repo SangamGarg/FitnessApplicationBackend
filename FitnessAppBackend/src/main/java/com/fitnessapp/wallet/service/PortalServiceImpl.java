@@ -4,6 +4,7 @@ import com.fitnessapp.appAuth.model.entity.UserEntity;
 import com.fitnessapp.appAuth.model.enums.MobileAccountStatus;
 import com.fitnessapp.appAuth.repo.UserRepo;
 import com.fitnessapp.portal.audit.service.PortalAuditService;
+import com.fitnessapp.utils.portalUtil.PortalCurrentUser;
 import com.fitnessapp.wallet.model.WalletAnalyticsInterval;
 import com.fitnessapp.wallet.model.WalletTransactionType;
 import com.fitnessapp.wallet.model.dto.request.*;
@@ -18,8 +19,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -379,7 +378,7 @@ public class PortalServiceImpl implements PortalService {
     @Override
     public WalletTransactionResponseDto adjustAsAdmin(String emailId, WalletAdjustmentRequestDto request) {
         String userId = getUserIdFromEmail(emailId);
-        String actorEmail = getCurrentUserPortal();
+        String actorEmail = PortalCurrentUser.getUserEmail();
         WalletTransactionEntity transaction = apply(
                 userId,
                 request.type(),
@@ -528,23 +527,6 @@ public class PortalServiceImpl implements PortalService {
         );
     }
 
-    public String getCurrentUserPortal() {
-        Authentication authentication =
-                SecurityContextHolder.getContext().getAuthentication();
-
-        if (authentication == null
-                || !authentication.isAuthenticated()
-                || authentication.getName() == null
-                || authentication.getName().isBlank()
-                || "anonymousUser".equals(authentication.getName())) {
-
-            throw new IllegalStateException(
-                    "No authenticated user found"
-            );
-        }
-
-        return authentication.getName();
-    }
 
     private String getUserIdFromEmail(String email) {
         if (email == null || email.isBlank()) {

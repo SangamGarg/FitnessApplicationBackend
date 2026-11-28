@@ -9,13 +9,10 @@ import com.fitnessapp.support.models.chatBotModel.dto.request.SendChatMessageReq
 import com.fitnessapp.support.models.chatBotModel.dto.response.ChatMessageResponse;
 import com.fitnessapp.support.models.chatBotModel.dto.response.SendChatMessageResponse;
 import com.fitnessapp.support.models.chatBotModel.entity.ChatMessageEntity;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.UUID;
@@ -32,7 +29,7 @@ public class ChatbotMessageService {
     public SendChatMessageResponse sendMessage(
             UUID conversationId,
             SendChatMessageRequest request) {
-        String userId = currentUserId();
+        String userId = AppCurrentUser.getUserId();
         String userText = request.message().trim();
 
         // Persist the user message before making the external AI request.
@@ -85,13 +82,9 @@ public class ChatbotMessageService {
             );
 
         } catch (GeminiApiException ex) {
-            log.warn(
-                    "AI response failed for conversation {}",
-                    conversationId
-            );
-            throw new ChatAiUnavailableException();
+            log.warn("AI response generation failed for conversation {}", conversationId, ex);
+            throw new ChatAiUnavailableException(ex);
         }
-
         ChatMessageEntity assistantMessage =
                 persistenceService.saveAssistantMessage(
                         conversationId,
@@ -137,15 +130,5 @@ public class ChatbotMessageService {
         }
 
         return context.toString();
-    }
-
-    private String currentUserId() {
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()
-                || authentication.getName() == null || "anonymousUser".equals(authentication.getName())) {
-            log.warn("Unauthorized access attempt without valid authentication principal in SecurityContext");
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication required");
-        }
-        return authentication.getName();
     }
 }
