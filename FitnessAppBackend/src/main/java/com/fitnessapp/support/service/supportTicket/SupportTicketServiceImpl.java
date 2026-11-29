@@ -87,7 +87,8 @@ public class SupportTicketServiceImpl implements SupportTicketService {
                         .allowedMimeTypes(List.of(
                                 "image/jpeg",
                                 "image/png",
-                                "image/webp"
+                                "image/webp",
+                                "image/jpg"
                         ))
                         .build();
         AppScreenContentClientResponseDto screenContent = appScreenContentService.getScreenContent(AppScreenContentKey.SUPPORT_TICKET.name());

@@ -11,7 +11,7 @@ import com.fitnessapp.assets.model.enums.AssetStatus;
 import com.fitnessapp.assets.repo.AppMediaAssetRepository;
 import com.fitnessapp.assets.util.AssetMapper;
 import com.fitnessapp.assets.util.ImageFileValidator;
-import com.fitnessapp.assets.util.ImageFileValidator.ValidatedImage;
+import com.fitnessapp.utils.appUtil.AppImageAssetValidatorUtil;
 import com.fitnessapp.utils.portalUtil.PortalCurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -45,7 +45,7 @@ public class PortalMediaAssetServiceImpl implements PortalMediaAssetService {
         ensureUploadable(initial);
         ensureCategoryMatches(requestDTO.getCategory(), initial);
 
-        ValidatedImage image = imageFileValidator.validate(file);
+        AppImageAssetValidatorUtil.ValidatedImage image = imageFileValidator.validate(file);
         String uploadedUrl = storageService.uploadFile(file, initial.getCategory().name().toLowerCase(java.util.Locale.ROOT));
         String oldUrl;
         AppMediaAssetEntity persisted;
@@ -80,7 +80,7 @@ public class PortalMediaAssetServiceImpl implements PortalMediaAssetService {
         AppMediaAssetEntity initial = findAsset(key);
         ensureImageExists(initial);
 
-        ValidatedImage image = imageFileValidator.validate(file);
+        AppImageAssetValidatorUtil.ValidatedImage image = imageFileValidator.validate(file);
         String uploadedUrl = storageService.uploadFile(file, initial.getCategory().name().toLowerCase(java.util.Locale.ROOT));
         AppMediaAssetEntity persisted;
         String oldUrl;
@@ -361,7 +361,6 @@ public class PortalMediaAssetServiceImpl implements PortalMediaAssetService {
             log.warn("Storage cleanup failed after an asset update");
         }
     }
-
 
 
     private ResponseStatusException conflict(String message) {

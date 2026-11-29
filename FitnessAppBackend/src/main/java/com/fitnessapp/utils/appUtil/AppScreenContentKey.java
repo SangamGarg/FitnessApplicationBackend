@@ -18,5 +18,7 @@ public enum AppScreenContentKey {
 
     NUTRITION_HOME,
 
-    GAME_HOME
+    GAME_HOME,
+
+    DASHBOARD_HOME
 }

@@ -2,7 +2,8 @@ package com.fitnessapp.assets.service;
 
 import com.fitnessapp.assets.config.AssetStorageProperties;
 import com.fitnessapp.assets.util.ImageFileValidator;
-import com.fitnessapp.assets.util.ImageFileValidator.ValidatedImage;
+
+import com.fitnessapp.utils.appUtil.AppImageAssetValidatorUtil;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
@@ -40,14 +41,14 @@ public class FileStorageServiceImpl implements FileStorageService {
 
     @Override
     public String uploadFile(MultipartFile file, String folder) {
-        ValidatedImage image = imageFileValidator.validate(file);
+        AppImageAssetValidatorUtil.ValidatedImage validate = imageFileValidator.validate(file);
         properties.validateForUpload();
 
         String safeFolder = folder == null ? "" : folder.toLowerCase(Locale.ROOT);
         if (!safeFolder.matches("[a-z0-9_-]+")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid asset storage folder");
         }
-        String objectPath = safeFolder + "/" + UUID.randomUUID() + "." + image.extension();
+        String objectPath = safeFolder + "/" + UUID.randomUUID() + "." + validate.extension();
         byte[] content;
         try {
             content = file.getBytes();
@@ -60,7 +61,7 @@ public class FileStorageServiceImpl implements FileStorageService {
                     .uri(storageUri(objectPath))
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + properties.getServiceKey())
                     .header("x-upsert", "false")
-                    .contentType(MediaType.parseMediaType(image.contentType()))
+                    .contentType(MediaType.parseMediaType(validate.contentType()))
                     .body(content)
                     .retrieve()
                     .toBodilessEntity();
@@ -100,7 +101,7 @@ public class FileStorageServiceImpl implements FileStorageService {
         }
 
         if (isImage(content)) {
-            ValidatedImage image = imageFileValidator.validate(file);
+            AppImageAssetValidatorUtil.ValidatedImage image = imageFileValidator.validate(file);
             mediaType = MediaType.parseMediaType(image.contentType());
             extension = image.extension();
         } else if (isMp4(content)) {

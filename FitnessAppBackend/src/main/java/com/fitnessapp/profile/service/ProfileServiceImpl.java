@@ -22,6 +22,7 @@ import com.fitnessapp.profile.repository.BadgeRepository;
 import com.fitnessapp.profile.repository.ProgressGalleryRepository;
 import com.fitnessapp.profile.repository.UserBadgeRepository;
 import com.fitnessapp.utils.appUtil.AppCurrentUser;
+import com.fitnessapp.utils.appUtil.AppImageAssetValidatorUtil;
 import com.fitnessapp.wallet.service.AppWalletService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -32,24 +33,20 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.time.Instant;
-import java.util.*;
-
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class ProfileServiceImpl implements ProfileService {
-    private static final long MAX_PROGRESS_IMAGE_SIZE = 5L * 1024 * 1024;
-    private static final Set<String> ALLOWED_IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp", "image/jpg");
 
     private final UserRepo userRepo;
     private final UserDetailsRepo userDetailsRepo;
@@ -235,16 +232,18 @@ public class ProfileServiceImpl implements ProfileService {
     ) {
         log.info("Starting progress image upload");
 
-        validateProgressImage(file);
+        AppImageAssetValidatorUtil.ValidatedImage validatedImage =
+                AppImageAssetValidatorUtil.validate(
+                        file,
+                        AppImageAssetValidatorUtil.STANDARD_IMAGE_POLICY
+                );
 
         if (caption != null && caption.length() > 500) {
-            log.warn("Progress image upload rejected: caption exceeds 500 characters");
-
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Caption must be 500 characters or fewer");
+                    "Caption must be 500 characters or fewer"
+            );
         }
-
         String userId = AppCurrentUser.getUserId();
 
         UserEntity user = userRepo.findById(userId)
@@ -557,97 +556,6 @@ public class ProfileServiceImpl implements ProfileService {
         log.debug("Unlocked badge lookup completed. Count: {}", result.size());
 
         return result;
-    }
-
-
-    private void validateProgressImage(MultipartFile file) {
-        if (file == null || file.isEmpty()) {
-            log.warn("Progress image validation failed: empty or missing file");
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Image file is required");
-        }
-
-        if (file.getSize() > MAX_PROGRESS_IMAGE_SIZE) {
-            log.warn("Progress image validation failed: file exceeds maximum size. Size: {} bytes",
-                    file.getSize());
-
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Image must be 5 MB or smaller");
-        }
-
-        String contentType = file.getContentType();
-
-        if (contentType == null ||
-                !ALLOWED_IMAGE_TYPES.contains(contentType.toLowerCase(Locale.ROOT))) {
-
-            log.warn("Progress image validation failed: unsupported content type");
-
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Only JPEG, PNG and WEBP images are allowed");
-        }
-
-        try (InputStream inputStream = file.getInputStream()) {
-
-            // Read only the first 12 bytes required for signature validation.
-            byte[] header = inputStream.readNBytes(12);
-
-            boolean jpeg = header.length >= 3
-                    && (header[0] & 0xFF) == 0xFF
-                    && (header[1] & 0xFF) == 0xD8
-                    && (header[2] & 0xFF) == 0xFF;
-
-            boolean png = header.length >= 8
-                    && (header[0] & 0xFF) == 0x89
-                    && header[1] == 0x50
-                    && header[2] == 0x4E
-                    && header[3] == 0x47
-                    && header[4] == 0x0D
-                    && header[5] == 0x0A
-                    && header[6] == 0x1A
-                    && header[7] == 0x0A;
-
-            boolean webp = header.length >= 12
-                    && header[0] == 'R'
-                    && header[1] == 'I'
-                    && header[2] == 'F'
-                    && header[3] == 'F'
-                    && header[8] == 'W'
-                    && header[9] == 'E'
-                    && header[10] == 'B'
-                    && header[11] == 'P';
-
-            if (!jpeg && !png && !webp) {
-                log.warn("Progress image validation failed: invalid image signature");
-
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "Invalid image file content");
-            }
-
-            // Ensure the declared MIME type matches the actual file signature.
-            boolean contentTypeMatches =
-                    ("image/jpeg".equalsIgnoreCase(contentType) && jpeg)
-                            || ("image/png".equalsIgnoreCase(contentType) && png)
-                            || ("image/webp".equalsIgnoreCase(contentType) && webp);
-
-            if (!contentTypeMatches) {
-                log.warn("Progress image validation failed: MIME type does not match file signature");
-
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST,
-                        "Image content does not match the declared file type");
-            }
-
-            log.debug("Progress image validation successful");
-
-        } catch (IOException e) {
-            log.error("Unable to read uploaded progress image", e);
-
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Unable to read image file");
-        }
     }
 
 }

@@ -26,11 +26,7 @@ import org.springframework.util.StringUtils;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -121,6 +117,13 @@ public class UserNotificationServiceImpl implements UserNotificationService {
         if (!notificationRepository.existsByIdAndUser_Id(notificationId, userId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Notification not found");
         }
+
+        UserNotificationEntity notification = notificationRepository.findById(notificationId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Notification not found"));
+
+        if (notification.getReadAt() != null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Notification already marked as read");
+        }
+
         notificationRepository.markAsRead(notificationId, userId, Instant.now());
     }
 

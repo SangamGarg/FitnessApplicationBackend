@@ -77,7 +77,8 @@ public class SupportEmailServiceImpl implements SupportEmailService {
                         .allowedMimeTypes(List.of(
                                 "image/jpeg",
                                 "image/png",
-                                "image/webp"
+                                "image/webp",
+                                "image/jpg"
                         ))
                         .build();
         AppScreenContentClientResponseDto screenContent = appScreenContentService.getScreenContent(AppScreenContentKey.SUPPORT_EMAIL.name());
@@ -178,7 +179,7 @@ public class SupportEmailServiceImpl implements SupportEmailService {
     private String getSafeExtension(String contentType) {
 
         return switch (contentType.toLowerCase()) {
-            case "image/jpeg" -> ".jpg";
+            case "image/jpeg", "image/jpg" -> ".jpg";
             case "image/png" -> ".png";
             case "image/webp" -> ".webp";
             default -> throw new IllegalArgumentException(

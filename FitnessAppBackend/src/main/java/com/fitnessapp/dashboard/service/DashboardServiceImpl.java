@@ -4,6 +4,9 @@ import com.fitnessapp.appAuth.model.entity.UserDetailsEntity;
 import com.fitnessapp.appAuth.model.entity.UserEntity;
 import com.fitnessapp.appAuth.repo.UserDetailsRepo;
 import com.fitnessapp.appAuth.repo.UserRepo;
+import com.fitnessapp.assets.model.ClientAssetResult;
+import com.fitnessapp.assets.model.dto.response.AppMediaAssetResponseDTO;
+import com.fitnessapp.assets.service.ClientMediaAssetService;
 import com.fitnessapp.dashboard.dto.response.DashboardResponseDto;
 import com.fitnessapp.dashboard.repo.AppBannerRepository;
 import com.fitnessapp.exercise.model.dto.response.WorkoutAnalyticsOverviewResponse;
@@ -22,7 +25,11 @@ import com.fitnessapp.gamify.gamification.service.GamificationService;
 import com.fitnessapp.notification.service.UserNotificationService;
 import com.fitnessapp.nutrition.model.dto.response.DailyNutritionHomeSummaryResponse;
 import com.fitnessapp.nutrition.service.NutritionService;
+import com.fitnessapp.screenContent.model.AppScreenContentClientResponseDto;
+import com.fitnessapp.screenContent.service.AppScreenContentService;
+import com.fitnessapp.utils.appUtil.AppAssetKey;
 import com.fitnessapp.utils.appUtil.AppCurrentUser;
+import com.fitnessapp.utils.appUtil.AppScreenContentKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -44,7 +51,7 @@ import java.util.List;
 @RequiredArgsConstructor
 @Slf4j
 public class DashboardServiceImpl implements DashboardService {
-
+    private final ClientMediaAssetService mediaAssetService;
     private final UserRepo userRepo;
     private final UserDetailsRepo userDetailsRepo;
     private final UserNotificationService userNotificationService;
@@ -56,6 +63,7 @@ public class DashboardServiceImpl implements DashboardService {
     private final AchievementService achievementService;
     private final ChallengeService challengeService;
     private final AppBannerRepository appBannerRepository;
+    private final AppScreenContentService appScreenContentService;
 
 
     @Value("${gamification.time-zone:Asia/Kolkata}")
@@ -118,7 +126,14 @@ public class DashboardServiceImpl implements DashboardService {
                 .limit(3)
                 .toList();
 
-        return new DashboardResponseDto(getActiveBanners(),
+        ClientAssetResult<AppMediaAssetResponseDTO> activeAssetByKey = mediaAssetService.getActiveAssetByKey(AppAssetKey.DASHBOARD_HOME.name());
+        String imageUrl = activeAssetByKey.body().getImageUrl();
+        AppScreenContentClientResponseDto screenContent = appScreenContentService.getScreenContent(AppScreenContentKey.DASHBOARD_HOME.name());
+
+        return new DashboardResponseDto(
+                screenContent.title() != null && !screenContent.title().isEmpty() ? screenContent.title() + " " + details.getName() : "Hello, " + details.getName(),
+                screenContent.subTitle() != null && !screenContent.subTitle().isEmpty() ? screenContent.subTitle() : "Track your stats and achieve your goals today.",
+                imageUrl, getActiveBanners(),
                 toUserSummary(user, details),
                 activity,
                 nutrition,

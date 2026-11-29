@@ -4,7 +4,6 @@ import com.fitnessapp.dashboard.dto.request.BannerReorderRequestDto;
 import com.fitnessapp.dashboard.dto.request.BannerStatusRequestDto;
 import com.fitnessapp.dashboard.dto.request.BannerUpsertRequestDto;
 import com.fitnessapp.dashboard.dto.response.AppBannerResponseDto;
-import com.fitnessapp.dashboard.dto.response.DashboardResponseDto;
 import com.fitnessapp.dashboard.service.PortalDashboardService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

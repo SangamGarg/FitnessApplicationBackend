@@ -16,6 +16,9 @@ import java.time.LocalDate;
 import java.util.List;
 
 public record DashboardResponseDto(
+        String welcomeMessage,
+        String subtitle,
+        String imageUrl,
         List<AppBannerResponse> banners,
         UserSummary user, ActivitySummaryResponseDto activity,
         DailyNutritionHomeSummaryResponse nutrition,

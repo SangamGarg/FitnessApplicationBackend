@@ -22,7 +22,8 @@ public interface UserNotificationRepository extends JpaRepository<UserNotificati
 
     long countByUser_IdAndReadAtIsNull(String userId);
 
-    boolean existsByIdAndUser_Id(UUID id, String userId);
+    boolean
+    existsByIdAndUser_Id(UUID id, String userId);
 
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("update UserNotificationEntity n set n.readAt = :readAt " +
