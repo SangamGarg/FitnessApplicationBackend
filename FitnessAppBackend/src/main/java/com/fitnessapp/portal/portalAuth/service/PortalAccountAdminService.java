@@ -189,8 +189,8 @@ public class PortalAccountAdminService {
                 saved.getFullName(),
                 saved.getEmail(),
                 token,
-                "Your Fitness App password setup link",
-                "An administrator has generated a new password setup link for your account."
+                "Muscle Play Developer Account Password Setup Link",
+                "Muscle Play admin has generated a new password setup link for your account."
         );
 
         audit.record("DEVELOPER_SETUP_LINK_REISSUED", "PORTAL_ACCOUNT", saved.getId().toString(), "Password setup link reissued");
@@ -311,8 +311,8 @@ public class PortalAccountAdminService {
                             </a>
                         </p>
                         <p>This link expires in 24 hours and can be used only once.</p>
-                        <p>If you were not expecting this email, contact your administrator.</p>
-                        <p>Fitness App Team</p>
+                        <p>If you were not expecting this email, contact Muscle Play administrator.</p>
+                        <p>Muscle Play Team</p>
                     </body>
                     </html>
                     """.formatted(safeName, safeIntro, safeLink);

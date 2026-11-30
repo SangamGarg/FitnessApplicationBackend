@@ -16,12 +16,12 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
-
 import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_AUTH_ENDPOINT;
+import com.fitnessapp.portal.portalAuth.PortalLoginException;
+import java.time.Instant;
 
 @Slf4j
 @RestController
@@ -142,5 +142,36 @@ public class PortalAuthController {
                 .path(COOKIE_PATH)
                 .maxAge(maxAgeSeconds)
                 .build();
+    }
+    @ExceptionHandler(PortalLoginException.class)
+    public ResponseEntity<Map<String, Object>> handleLoginException(
+            PortalLoginException ex,
+            HttpServletRequest request
+    ) {
+
+        Map<String, Object> body = new LinkedHashMap<>();
+
+        body.put("status", ex.getStatusCode().value());
+        body.put("code", ex.getCode());
+        body.put("message", ex.getReason());
+        body.put("remainingAttempts", ex.getRemainingAttempts());
+        body.put("retryAfterSeconds", ex.getRetryAfterSeconds());
+        body.put("path", request.getRequestURI());
+        body.put("timestamp", Instant.now());
+
+        HttpHeaders headers = new HttpHeaders();
+
+        if (ex.getRetryAfterSeconds() > 0) {
+
+            headers.set(
+                    HttpHeaders.RETRY_AFTER,
+                    String.valueOf(ex.getRetryAfterSeconds())
+            );
+        }
+
+        return ResponseEntity
+                .status(ex.getStatusCode())
+                .headers(headers)
+                .body(body);
     }
 }

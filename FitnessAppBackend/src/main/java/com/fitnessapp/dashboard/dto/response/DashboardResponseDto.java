@@ -44,7 +44,7 @@ public record DashboardResponseDto(
 
     public record UserSummary(String userId, String email, String name, String profileImageUrl,
                               Gender gender, Integer age, BigDecimal heightCm, BigDecimal weightKg,
-                              ActivityLevel activityLevel, FitnessGoal goal, boolean profileCompleted) {
+                              String activityLevel, FitnessGoal goal, boolean profileCompleted) {
     }
 
     public record WalletSummary(long balanceCoins) {

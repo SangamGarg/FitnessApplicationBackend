@@ -75,6 +75,16 @@ public class PortalAccountEntity {
     @Column(nullable = false)
     private boolean enabled = true;
 
+    @Builder.Default
+    @Column(name = "failed_login_attempts", nullable = false)
+    private int failedLoginAttempts = 0;
+
+    @Column(name = "first_failed_login_at")
+    private Instant firstFailedLoginAt;
+
+    @Column(name = "login_locked_until")
+    private Instant loginLockedUntil;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

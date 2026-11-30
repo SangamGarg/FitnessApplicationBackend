@@ -210,7 +210,7 @@ public class DashboardServiceImpl implements DashboardService {
                 details.getAge(),
                 details.getHeightCm(),
                 details.getWeightKg(),
-                details.getActivityLevel(),
+                details.getActivityLevel() != null ? details.getActivityLevel().getDescription() : "",
                 details.getGoal(),
                 profileCompleted
         );

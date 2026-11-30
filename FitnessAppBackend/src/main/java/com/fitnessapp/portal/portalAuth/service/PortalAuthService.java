@@ -1,19 +1,22 @@
 package com.fitnessapp.portal.portalAuth.service;
 
-import com.fitnessapp.portal.portalAuth.tokenJwt.PortalTokenService;
-import com.fitnessapp.utils.portalUtil.PortalEndpoint;
-import com.fitnessapp.portal.portalAuth.tokenJwt.PortalLoginRateLimiter;
+import com.fitnessapp.portal.portalAuth.PortalLoginException;
+import com.fitnessapp.portal.portalAuth.model.entity.PortalAccountEntity;
 import com.fitnessapp.portal.portalAuth.model.entity.PortalRefreshTokenEntity;
-import com.fitnessapp.portal.portalAuth.repository.PortalRefreshTokenRepository;
 import com.fitnessapp.portal.portalAuth.model.enums.UserRole;
 import com.fitnessapp.portal.portalAuth.repository.PortalAccountRepository;
-import com.fitnessapp.portal.portalAuth.model.entity.PortalAccountEntity;
+import com.fitnessapp.portal.portalAuth.repository.PortalRefreshTokenRepository;
+import com.fitnessapp.portal.portalAuth.tokenJwt.PortalLoginRateLimiter;
+import com.fitnessapp.portal.portalAuth.tokenJwt.PortalTokenService;
+import com.fitnessapp.utils.portalUtil.PortalEndpoint;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
@@ -21,12 +24,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
-import java.util.Base64;
-import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-import java.util.Map;
+import java.util.*;
 
 /**
  * Handles authentication lifecycles including login, refresh token rotation,
@@ -51,65 +49,150 @@ public class PortalAuthService {
     private final PortalTokenService tokens;
     private final PortalLoginRateLimiter loginRateLimiter;
     private final SecureRandom random = new SecureRandom();
+    private final PortalLoginAttemptService loginAttemptService;
 
     /**
      * Authenticates a user by email and password, purges expired tokens,
      * invalidates prior sessions, and issues a new access/refresh token pair.
      */
-    @Transactional
-    public Map<String, Object> login(String email, String password, String clientAddress) {
-        String normalizedEmail = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
-        log.debug("Processing login attempt for email: [{}]", normalizedEmail);
-        String rateLimitKey = sha256(normalizedEmail + '\u0000'
-                + (clientAddress == null || clientAddress.isBlank() ? "unknown" : clientAddress));
+
+    @Transactional(noRollbackFor = PortalLoginException.class)
+    public Map<String, Object> login(
+            String email,
+            String password,
+            String clientAddress
+    ) {
+
+        String normalizedEmail = email == null
+                ? ""
+                : email.trim().toLowerCase(Locale.ROOT);
+
+        String address = clientAddress == null ||
+                clientAddress.isBlank()
+                ? "unknown"
+                : clientAddress;
+
+        String accountKey = sha256(normalizedEmail);
+
+        String rateLimitKey = accountKey + ":" + sha256(address);
+
         loginRateLimiter.assertAllowed(rateLimitKey);
 
-        try {
-            // Purge expired tokens across the database
-            refreshTokens.deleteByExpiresAtBefore(Instant.now());
+        PortalAccountEntity account = accounts
+                .findByEmailForUpdate(normalizedEmail)
+                .orElse(null);
 
-            PortalAccountEntity account = accounts.findByEmailIgnoreCase(normalizedEmail)
-                    .orElseThrow(() -> {
-                        log.warn("Login rejected: Account not found for email [{}]", normalizedEmail);
-                        return unauthorized();
-                    });
+        // Reject invalid or unavailable accounts.
+        if (account == null ||
+                !account.isEnabled() ||
+                account.getPasswordHash() == null) {
 
-            if (!account.isEnabled()) {
-                log.warn("Login rejected: Account [{}] is disabled", normalizedEmail);
-                throw unauthorized();
-            }
+            loginRateLimiter.recordFailure(rateLimitKey);
 
-            if (account.getPasswordHash() == null) {
-                log.warn("Login rejected: Account [{}] has no password set (setup pending)", normalizedEmail);
-                throw unauthorized();
-            }
+            log.warn("Portal login rejected: invalid credentials or unavailable account");
 
-            String rawPassword = password == null ? "" : password;
-            if (!passwords.matches(rawPassword, account.getPasswordHash())) {
-                log.warn("Login rejected: Password mismatch for email [{}]", normalizedEmail);
-                throw unauthorized();
-            }
+            loginRateLimiter.assertAllowed(rateLimitKey);
 
-            // Revoke prior active sessions for single-session enforcement
-            revokeAll(account);
-
-            String rawRefreshToken = newRefreshToken();
-            String tokenHash = sha256(rawRefreshToken);
-            Instant expiresAt = Instant.now().plusSeconds(REFRESH_TOKEN_TTL_SECONDS);
-
-            refreshTokens.save(new PortalRefreshTokenEntity(account, tokenHash, expiresAt));
-            log.info("Portal login successful: accountId={}, role={}", account.getId(), account.getRole());
-
-            Map<String, Object> session = sessionResponse(account, rawRefreshToken);
-            loginRateLimiter.recordSuccess(rateLimitKey);
-            return session;
-        } catch (ResponseStatusException ex) {
-            if (ex.getStatusCode().value() == HttpStatus.UNAUTHORIZED.value()) {
-                loginRateLimiter.recordFailure(rateLimitKey);
-            }
-            throw ex;
+            throw new PortalLoginException(
+                    HttpStatus.UNAUTHORIZED,
+                    "INVALID_CREDENTIALS",
+                    "Invalid email or password",
+                    loginRateLimiter.getRemainingAttempts(rateLimitKey),
+                    0
+            );
         }
+
+        // Check persistent account-level lock.
+        if (loginAttemptService.isLocked(account)) {
+
+            long retryAfterSeconds =
+                    loginAttemptService.getRemainingLockSeconds(account);
+
+            log.warn(
+                    "Portal login blocked: accountId={}, retryAfterSeconds={}",
+                    account.getId(),
+                    retryAfterSeconds
+            );
+
+            throw new PortalLoginException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "LOGIN_ATTEMPTS_EXCEEDED",
+                    "Too many failed login attempts. Please try again later.",
+                    0,
+                    retryAfterSeconds
+            );
+        }
+
+        String rawPassword = password == null ? "" : password;
+
+        // Validate password.
+        if (!passwords.matches(rawPassword, account.getPasswordHash())) {
+
+            loginAttemptService.recordFailure(account);
+
+            loginRateLimiter.recordFailure(rateLimitKey);
+
+            int remainingAttempts =
+                    loginAttemptService.getRemainingAttempts(account);
+
+            // Lock immediately after the fifth failed attempt.
+            if (remainingAttempts == 0) {
+
+                throw new PortalLoginException(
+                        HttpStatus.TOO_MANY_REQUESTS,
+                        "LOGIN_ATTEMPTS_EXCEEDED",
+                        "Too many failed login attempts. Please try again later.",
+                        0,
+                        loginAttemptService.getRemainingLockSeconds(account)
+                );
+            }
+
+            throw new PortalLoginException(
+                    HttpStatus.UNAUTHORIZED,
+                    "INVALID_CREDENTIALS",
+                    "Invalid email or password",
+                    remainingAttempts,
+                    0
+            );
+        }
+
+        // Reset persistent failed attempts after successful login.
+        loginAttemptService.resetAttempts(account);
+
+        // Purge expired refresh tokens only after authentication.
+        refreshTokens.deleteByExpiresAtBefore(Instant.now());
+
+        // Preserve existing single-session enforcement.
+        revokeAll(account);
+
+        String rawRefreshToken = newRefreshToken();
+        String tokenHash = sha256(rawRefreshToken);
+
+        Instant expiresAt = Instant.now()
+                .plusSeconds(REFRESH_TOKEN_TTL_SECONDS);
+
+        refreshTokens.save(
+                new PortalRefreshTokenEntity(
+                        account,
+                        tokenHash,
+                        expiresAt
+                )
+        );
+
+        Map<String, Object> session =
+                sessionResponse(account, rawRefreshToken);
+
+        loginRateLimiter.recordSuccess(rateLimitKey);
+
+        log.info(
+                "Portal login successful: accountId={}, role={}",
+                account.getId(),
+                account.getRole()
+        );
+
+        return session;
     }
+
 
     /**
      * Validates an active refresh token, revokes it, and issues a fresh rotated token pair.
@@ -175,45 +258,127 @@ public class PortalAuthService {
         );
     }
 
+
     /**
-     * Completes initial account onboarding using a single-use setup token.
+     * Completes account onboarding or password recovery
+     * using a single-use setup token.
+     *
+     * Clears failed login attempts and temporary account
+     * locks after successful password setup.
      */
     @Transactional
     public void completeSetup(String rawToken, String newPassword) {
-        if (rawToken == null || rawToken.isBlank()) {
-            log.warn("Account setup failed: Missing setup token");
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A valid setup token is required");
-        }
 
-        if (newPassword == null || newPassword.length() < MIN_PASSWORD_LENGTH || newPassword.length() > MAX_PASSWORD_LENGTH) {
-            log.warn("Account setup failed: Password length violates constraints [{}-{}]", MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH);
+        if (rawToken == null || rawToken.isBlank()) {
+
+            log.warn("Account setup failed: Missing setup token");
+
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "Password must be between " + MIN_PASSWORD_LENGTH + " and " + MAX_PASSWORD_LENGTH + " characters"
+                    "A valid setup token is required"
+            );
+        }
+
+        if (newPassword == null ||
+                newPassword.length() < MIN_PASSWORD_LENGTH ||
+                newPassword.length() > MAX_PASSWORD_LENGTH) {
+
+            log.warn(
+                    "Account setup failed: Password length violates constraints [{}-{}]",
+                    MIN_PASSWORD_LENGTH,
+                    MAX_PASSWORD_LENGTH
+            );
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Password must be between "
+                            + MIN_PASSWORD_LENGTH
+                            + " and "
+                            + MAX_PASSWORD_LENGTH
+                            + " characters"
             );
         }
 
         String tokenHash = sha256(rawToken);
-        PortalAccountEntity account = accounts.findBySetupTokenHash(tokenHash)
+
+        PortalAccountEntity account = accounts
+                .findBySetupTokenHashForUpdate(tokenHash)
                 .orElseThrow(() -> {
-                    log.warn("Account setup failed: Token hash not found in database");
-                    return new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or expired setup link");
+
+                    log.warn(
+                            "Account setup failed: Token hash not found in database"
+                    );
+
+                    return new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Invalid or expired setup link"
+                    );
                 });
 
         Instant now = Instant.now();
-        if (account.getSetupTokenExpiresAt() == null || !account.getSetupTokenExpiresAt().isAfter(now)) {
-            log.warn("Account setup failed: Setup token for account [{}] expired or missing expiry", account.getEmail());
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or expired setup link");
+
+        if (!account.isEnabled() ||
+                !tokenHash.equals(account.getSetupTokenHash()) ||
+                account.getSetupTokenExpiresAt() == null ||
+                !account.getSetupTokenExpiresAt().isAfter(now)) {
+
+            log.warn(
+                    "Account setup rejected: Invalid account state or expired token, accountId={}",
+                    account.getId()
+            );
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid or expired setup link"
+            );
         }
 
-        account.setPasswordHash(passwords.encode(newPassword));
+        // Encode and update the password.
+        account.setPasswordHash(
+                passwords.encode(newPassword)
+        );
+
+        // Invalidate the single-use setup token.
         account.setSetupTokenHash(null);
         account.setSetupTokenExpiresAt(null);
+
+        // Clear persistent failed attempts and account lock.
+        loginAttemptService.resetAttempts(account);
+
         accounts.save(account);
 
+        // Revoke all previously issued refresh tokens.
         revokeAll(account);
-        log.info("Password setup completed and previous sessions cleared for accountId={}", account.getId());
+
+        String normalizedEmail = account.getEmail()
+                .trim()
+                .toLowerCase(Locale.ROOT);
+
+        String accountKey = sha256(normalizedEmail);
+
+        Long accountId = account.getId();
+
+        // Clear in-memory attempts only after the
+        // database transaction successfully commits.
+        TransactionSynchronizationManager.registerSynchronization(
+                new TransactionSynchronization() {
+
+                    @Override
+                    public void afterCommit() {
+
+                        loginRateLimiter.resetAccountAttempts(
+                                accountKey
+                        );
+
+                        log.info(
+                                "Password setup completed, refresh sessions revoked and login attempts cleared: accountId={}",
+                                accountId
+                        );
+                    }
+                }
+        );
     }
+
 
     /**
      * Builds the session payload returned to authentication controllers.

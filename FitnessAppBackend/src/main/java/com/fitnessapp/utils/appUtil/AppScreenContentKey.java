@@ -20,5 +20,9 @@ public enum AppScreenContentKey {
 
     GAME_HOME,
 
-    DASHBOARD_HOME
+    DASHBOARD_HOME,
+
+
+    ANALYTICS_HOME,
+    ANALYTICS_OTHER_METRICS
 }

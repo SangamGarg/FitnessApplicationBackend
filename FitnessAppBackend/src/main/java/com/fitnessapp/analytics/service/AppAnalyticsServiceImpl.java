@@ -22,13 +22,14 @@ import com.fitnessapp.gamify.gamification.repository.UserStreakRepository;
 import com.fitnessapp.gamify.gamification.repository.UserXpAccountRepository;
 import com.fitnessapp.nutrition.model.entity.MealEntryEntity;
 import com.fitnessapp.nutrition.repository.MealEntryRepository;
+import com.fitnessapp.screenContent.model.AppScreenContentClientResponseDto;
+import com.fitnessapp.screenContent.service.AppScreenContentService;
 import com.fitnessapp.utils.appUtil.AppCurrentUser;
+import com.fitnessapp.utils.appUtil.AppScreenContentKey;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -55,6 +56,7 @@ public class AppAnalyticsServiceImpl implements AppAnalyticsService {
     private final UserDetailsRepo userDetailsRepo;
     private final UserCalculatorHistoryRepository historyRepository;
     private final BodyMeasurementRepository bodyMeasurementRepository;
+    private final AppScreenContentService appScreenContentService;
 
     @Override
     public AnalyticsHomeResponseDto getAnalyticsHome() {
@@ -74,7 +76,7 @@ public class AppAnalyticsServiceImpl implements AppAnalyticsService {
         // Basic metrics
         addMetric(snapshot, "HEIGHT", "Height", user.getHeightCm() != null ? user.getHeightCm().toString() : "N/A", "cm", "height");
         addMetric(snapshot, "WEIGHT", "Weight", user.getWeightKg() != null ? user.getWeightKg().toString() : "N/A", "kg", "monitor_weight");
-        addMetric(snapshot, "ACTIVITY_LEVEL", "Activity Level", user.getActivityLevel() != null ? user.getActivityLevel().name() : "N/A", null, "fitness_center");
+        addMetric(snapshot, "ACTIVITY_LEVEL", "Activity Level", user.getActivityLevel() != null ? user.getActivityLevel().getDescription() : "N/A", null, "fitness_center");
         addMetric(snapshot, "FITNESS_GOAL", "Goal", user.getGoal() != null ? user.getGoal().name() : "N/A", null, "flag");
         addMetric(snapshot, "GENDER", "Gender", user.getGender() != null ? user.getGender().name() : "N/A", null, "person");
 
@@ -102,11 +104,12 @@ public class AppAnalyticsServiceImpl implements AppAnalyticsService {
                 addMetric(snapshot, "BODY_FAT", "Body Fat", bodyFatRes.get("value").toString(), "%", "opacity");
             }
         }
+        AppScreenContentClientResponseDto screenContentOtherMetrics = appScreenContentService.getScreenContent(AppScreenContentKey.ANALYTICS_OTHER_METRICS.name());
 
         MeasureOthersDto measureOthers = MeasureOthersDto.builder()
-                .title("Measure Other Metrics")
-                .description("Calculate metrics for family members, friends, or other individuals.")
-                .buttonText("Measure Now")
+                .title(screenContentOtherMetrics.title() != null && !screenContentOtherMetrics.title().isEmpty() ? screenContentOtherMetrics.title() : "Measure Other Metrics")
+                .buttonText(screenContentOtherMetrics.subTitle() != null && !screenContentOtherMetrics.subTitle().isEmpty() ? screenContentOtherMetrics.subTitle() : "Measure Now")
+                .description(screenContentOtherMetrics.description() != null && !screenContentOtherMetrics.description().isEmpty() ? screenContentOtherMetrics.description() : "Calculate metrics for family members, friends, or other individuals.")
                 .action("OPEN_OTHER_MEASUREMENTS")
                 .build();
 
@@ -115,10 +118,13 @@ public class AppAnalyticsServiceImpl implements AppAnalyticsService {
                 .map(this::mapToPopularDto)
                 .toList();
 
+        AppScreenContentClientResponseDto screenContentHome = appScreenContentService.getScreenContent(AppScreenContentKey.ANALYTICS_HOME.name());
+
+
         return AnalyticsHomeResponseDto.builder()
-                .title("Analytics")
-                .subtitle("Your fitness insights")
-                .description("Detailed overview of your health and activity")
+                .title(screenContentHome.title() != null && !screenContentHome.title().isEmpty() ? screenContentHome.title() : "Analytics")
+                .subtitle(screenContentHome.subTitle() != null && !screenContentHome.subTitle().isEmpty() ? screenContentHome.subTitle() : "Your fitness insights")
+                .description(screenContentHome.description() != null && !screenContentHome.description().isEmpty() ? screenContentHome.description() : "Detailed overview of your health and activity")
                 .healthSnapshot(snapshot)
                 .weightAnalytics(getWeightAnalytics(userId))
                 .measureOthers(measureOthers)
