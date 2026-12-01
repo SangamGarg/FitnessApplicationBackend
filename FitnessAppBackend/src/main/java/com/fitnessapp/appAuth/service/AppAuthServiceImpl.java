@@ -53,6 +53,7 @@ public class AppAuthServiceImpl implements AppAuthService {
     private final AppAuthEmailService appAuthEmailService;
     private final AppOtpService appOtpService;
     private final AppWalletService walletService;
+    private final SignupCreationService signupCreationService;
 
     // ------------------------------------------------------------------ login / register
 
@@ -95,12 +96,8 @@ public class AppAuthServiceImpl implements AppAuthService {
                     return errorResponseRegister(HttpStatus.FORBIDDEN, "Please verify your email first or signup");
                 }
 
-                UserEntity appUser = new UserEntity();
-                appUser.setId(uid); // Firebase UID is the stable primary key.
-                appUser.setEmail(normalizedEmail);
-                appUser.setAccountStatus(MobileAccountStatus.ACTIVE);
                 try {
-                    user = userRepo.saveAndFlush(appUser); // persist before issuing tokens
+                    user = signupCreationService.create(uid, normalizedEmail);
                     isNewUser = true;
                     if (referralCode != null && !referralCode.isBlank()) {
                         try {
@@ -111,12 +108,9 @@ public class AppAuthServiceImpl implements AppAuthService {
                             // but we could if we wanted strictness.
                         }
                     }
-                    if (!appOtpService.consumeSignupVerification(normalizedEmail)) {
-                        // If the verification expired or was consumed concurrently, don't leave a new user behind.
-                        userRepo.deleteById(uid);
-                        userRepo.flush();
-                        return errorResponseRegister(HttpStatus.FORBIDDEN, "Verification Failed: Kindly sign up again");
-                    }
+                } catch (SignupCreationService.SignupVerificationException invalidVerification) {
+                    user = userRepo.findById(uid).orElse(null);
+                    if (user == null) return errorResponseRegister(HttpStatus.FORBIDDEN, "Verification Failed: Kindly sign up again");
                 } catch (DataIntegrityViolationException concurrentSignup) {
                     // A concurrent request may have inserted the same Firebase UID or email.
                     user = userRepo.findById(uid).orElse(null);

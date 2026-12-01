@@ -4,6 +4,7 @@ import com.fitnessapp.appAuth.model.enums.ActivityLevel;
 import com.fitnessapp.appAuth.model.enums.FitnessGoal;
 import com.fitnessapp.appAuth.model.enums.Gender;
 import com.fitnessapp.dashboard.dto.BannerActionType;
+import com.fitnessapp.wallet.service.WelcomeRewardService;
 import com.fitnessapp.exercise.model.dto.response.WorkoutAnalyticsOverviewResponse;
 import com.fitnessapp.gamify.achievement.model.AchievementResponseDto;
 import com.fitnessapp.gamify.activity.models.dtos.responseDto.ActivitySummaryResponseDto;
@@ -20,6 +21,7 @@ public record DashboardResponseDto(
         String subtitle,
         String imageUrl,
         List<AppBannerResponse> banners,
+        WelcomeRewardService.Message welcomeReward,
         UserSummary user, ActivitySummaryResponseDto activity,
         DailyNutritionHomeSummaryResponse nutrition,
         WorkoutAnalyticsOverviewResponse workoutAnalytics,

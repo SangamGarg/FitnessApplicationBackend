@@ -16,6 +16,9 @@ import com.fitnessapp.wallet.model.WalletAnalyticsInterval;
 import com.fitnessapp.wallet.model.dto.response.WalletAnalyticsResponseDto;
 import com.fitnessapp.wallet.model.entity.WalletRulesEntity;
 import com.fitnessapp.wallet.service.PortalService;
+import com.fitnessapp.wallet.service.WelcomeRewardService;
+import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -39,6 +42,22 @@ import static com.fitnessapp.utils.portalUtil.PortalEndpoint.PORTAL_ADMIN_WALLET
 public class PortalWalletController {
 
     private final PortalService portalService;
+    private final WelcomeRewardService welcomeRewardService;
+
+    public record WelcomeRewardStatusRequest(Boolean enabled,
+            @Size(max = 255) @Pattern(regexp = ".*\\S.*", message = "must not be blank") String title,
+            @Size(max = 255) @Pattern(regexp = ".*\\S.*", message = "must not be blank") String message,
+            @Size(max = 255) @Pattern(regexp = ".*\\S.*", message = "must not be blank") String buttonText) {}
+
+    @GetMapping("/welcome-reward")
+    public WelcomeRewardService.Settings getWelcomeRewardSettings() {
+        return welcomeRewardService.getSettings();
+    }
+
+    @PatchMapping("/welcome-reward")
+    public WelcomeRewardService.Settings updateWelcomeRewardSettings(@Valid @RequestBody WelcomeRewardStatusRequest request) {
+        return welcomeRewardService.updateSettings(request.enabled(), request.title(), request.message(), request.buttonText());
+    }
 
     @GetMapping("/analytics")
     public ResponseEntity<WalletAnalyticsResponseDto> getWalletAnalytics(

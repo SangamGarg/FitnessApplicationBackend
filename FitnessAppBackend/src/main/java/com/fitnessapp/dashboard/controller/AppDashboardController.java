@@ -2,6 +2,8 @@ package com.fitnessapp.dashboard.controller;
 
 import com.fitnessapp.dashboard.dto.response.DashboardResponseDto;
 import com.fitnessapp.dashboard.service.DashboardService;
+import com.fitnessapp.wallet.service.WelcomeRewardService;
+import com.fitnessapp.utils.appUtil.AppCurrentUser;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.CacheControl;
@@ -17,6 +19,13 @@ import static com.fitnessapp.utils.appUtil.AppEndpoint.APP_DASHBOARD_ENDPOINT;
 public class AppDashboardController {
 
     private final DashboardService dashboardService;
+    private final WelcomeRewardService welcomeRewardService;
+
+    @PostMapping("/welcome-reward/acknowledge")
+    public ResponseEntity<Void> acknowledgeWelcomeReward() {
+        welcomeRewardService.acknowledge(AppCurrentUser.getUserId());
+        return ResponseEntity.noContent().build();
+    }
 
     @GetMapping
     public ResponseEntity<DashboardResponseDto> getDashboard(

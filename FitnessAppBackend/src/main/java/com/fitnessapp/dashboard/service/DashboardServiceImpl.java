@@ -9,6 +9,7 @@ import com.fitnessapp.assets.model.dto.response.AppMediaAssetResponseDTO;
 import com.fitnessapp.assets.service.ClientMediaAssetService;
 import com.fitnessapp.dashboard.dto.response.DashboardResponseDto;
 import com.fitnessapp.dashboard.repo.AppBannerRepository;
+import com.fitnessapp.wallet.service.WelcomeRewardService;
 import com.fitnessapp.exercise.model.dto.response.WorkoutAnalyticsOverviewResponse;
 import com.fitnessapp.exercise.model.dto.response.WorkoutPlanResponseDto;
 import com.fitnessapp.exercise.service.ExerciseService;
@@ -64,6 +65,7 @@ public class DashboardServiceImpl implements DashboardService {
     private final ChallengeService challengeService;
     private final AppBannerRepository appBannerRepository;
     private final AppScreenContentService appScreenContentService;
+    private final WelcomeRewardService welcomeRewardService;
 
 
     @Value("${gamification.time-zone:Asia/Kolkata}")
@@ -131,9 +133,10 @@ public class DashboardServiceImpl implements DashboardService {
         AppScreenContentClientResponseDto screenContent = appScreenContentService.getScreenContent(AppScreenContentKey.DASHBOARD_HOME.name());
 
         return new DashboardResponseDto(
-                screenContent.title() != null && !screenContent.title().isEmpty() ? screenContent.title() + " " + details.getName() : "Hello, " + details.getName(),
+                screenContent.title() != null && !screenContent.title().isEmpty() ? screenContent.title() + (details == null || details.getName() == null ? "" : " " + details.getName()) : "Hello" + (details == null || details.getName() == null ? "" : ", " + details.getName()),
                 screenContent.subTitle() != null && !screenContent.subTitle().isEmpty() ? screenContent.subTitle() : "Track your stats and achieve your goals today.",
                 imageUrl, getActiveBanners(),
+                welcomeRewardService.pendingMessage(userId),
                 toUserSummary(user, details),
                 activity,
                 nutrition,
